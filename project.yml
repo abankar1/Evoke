@@ -1,0 +1,189 @@
+# Run `xcodegen generate` after changing this file or adding source files.
+name: Nudge
+
+options:
+  bundleIdPrefix: com.akshaybankar
+  deploymentTarget:
+    iOS: "26.1"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+
+packages:
+  ReminderCore:
+    path: Packages/ReminderCore
+
+targets:
+  Nudge:
+    type: application
+    platform: iOS
+    # Folders here become groups, so the sounds land flat at the bundle root, where
+    # UNNotificationSound(named:) and AlarmKit look for them.
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - package: ReminderCore
+      - target: Widgets
+      - target: NotificationContent
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    entitlements:
+      path: App/Nudge.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.akshaybankar.Nudge
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Nudge
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAlarmKitUsageDescription: Lets your reminders and timers ring like an alarm, even in Silent mode or Focus.
+        NSLocationWhenInUseUsageDescription: Lets a reminder go off when you arrive at or leave a place.
+        NSRemindersFullAccessUsageDescription: Lets you import reminders from Apple's Reminders app.
+        NSSupportsLiveActivities: true
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.akshaybankar.Nudge.replan
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.akshaybankar.Nudge
+            CFBundleURLSchemes:
+              - nudge
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Nudge Backup
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.akshaybankar.nudge.backup
+          - CFBundleTypeName: Nudge Item
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.akshaybankar.nudge.item
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.akshaybankar.nudge.backup
+            UTTypeDescription: Nudge Backup
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - nudgebackup
+          - UTTypeIdentifier: com.akshaybankar.nudge.item
+            UTTypeDescription: Nudge Item
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - nudge
+    scheme:
+      gatherCoverageData: true
+      testTargets:
+        - AppTests
+        - AppUITests
+        - package: ReminderCore/ReminderCoreTests
+
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    dependencies:
+      - package: ReminderCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.Widgets
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.akshaybankar.Nudge
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Nudge Widgets
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  NotificationContent:
+    type: app-extension
+    platform: iOS
+    sources:
+      - NotificationContent
+      - path: Shared/AppGroup.swift
+      - path: Shared/ChecklistTicks.swift
+    dependencies:
+      - package: ReminderCore
+      # iOS needs this to open the extension. The code calls nothing in it, so importing it isn't enough.
+      - sdk: UserNotificationsUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.NotificationContent
+    entitlements:
+      path: NotificationContent/NotificationContent.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.akshaybankar.Nudge
+    info:
+      path: NotificationContent/Info.plist
+      properties:
+        CFBundleDisplayName: Nudge Notifications
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.content-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationViewController
+          NSExtensionAttributes:
+            UNNotificationExtensionCategory:
+              - REMINDER_CHECKLIST
+              - REMINDER_PLACE_CHECKLIST
+            UNNotificationExtensionInitialContentSizeRatio: 0.4
+            UNNotificationExtensionUserInteractionEnabled: true
+
+  AppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - AppTests
+    dependencies:
+      - target: Nudge
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.AppTests
+
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - AppUITests
+    dependencies:
+      - target: Nudge
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.AppUITests

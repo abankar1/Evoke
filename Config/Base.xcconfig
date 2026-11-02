@@ -1,0 +1,9 @@
+// Signing lives in Config/Local.xcconfig (not committed), so the team survives `xcodegen generate`:
+//
+//     DEVELOPMENT_TEAM = ABCDE12345
+//
+// A free Personal Team's ID isn't shown under Settings > Accounts. Add your Apple ID, open the project in Xcode once
+// so it loads your teams, then read it with:
+//
+//     defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier
+#include? "Local.xcconfig"
