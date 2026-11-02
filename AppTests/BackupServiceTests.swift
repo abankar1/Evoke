@@ -98,13 +98,14 @@ struct BackupServiceTests {
         #expect(safetyNet.reminders.map(\.title).contains("Added later"))
     }
 
-    @Test func onlyTheLastTenAreKept() throws {
+    @Test func onlyTheLastSevenAreKept() throws {
         fill()
-        for _ in 0..<13 {
+        for _ in 0..<10 {
             clock.advance(3_600)
             try backups.backUpNow()
         }
-        #expect(backups.backups.count == BackupService.keptBackups)
+        #expect(BackupService.keptBackups == 7)
+        #expect(backups.backups.count == 7)
         let newest = BackupCodec.suggestedFileName(for: clock.date, calendar: store.calendar)
         #expect(backups.backups.first?.lastPathComponent == newest)
     }
@@ -142,6 +143,22 @@ struct BackupServiceTests {
         try backups.backUpNow()
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path()).count == 1)
         #expect(backups.folderProblem == nil)
+    }
+
+    @Test func theChosenFolderAlsoKeepsSevenAndNothingElseGoes() throws {
+        fill()
+        let folder = FileManager.default.temporaryDirectory.appending(path: "folder-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let theirs = ["Tax return.pdf", "Old notes.nudgebackup"]
+        for name in theirs { try Data("x".utf8).write(to: folder.appending(path: name)) }
+        backups.chooseFolder(folder)
+        for _ in 0..<10 {
+            clock.advance(3_600)
+            try backups.backUpNow()
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path())
+        #expect(names.filter { $0.hasPrefix("Nudge Backup ") }.count == 7)
+        #expect(Set(theirs).isSubset(of: names))
     }
 
     @Test func aMissingFolderIsReportedAndTheBackupStillHappens() throws {

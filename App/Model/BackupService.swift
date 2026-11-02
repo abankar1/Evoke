@@ -6,7 +6,7 @@ import ReminderCore
 /// they're how data leaves the phone, so a copy can also go to a folder the user picks, such as one in iCloud Drive.
 @MainActor @Observable
 final class BackupService {
-    static let keptBackups = 10
+    static let keptBackups = 7
     static let dailyInterval: TimeInterval = 86_400
 
     private(set) var backups: [URL] = []
@@ -108,6 +108,17 @@ final class BackupService {
         }
     }
 
+    /// The chosen folder is the user's, so only files named as Nudge names its backups ever go from it.
+    private func pruneOldCopies(in folder: URL) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let copies = files.filter {
+            $0.pathExtension == BackupCodec.backupExtension && $0.lastPathComponent.hasPrefix("Nudge Backup ")
+        }
+        for old in copies.sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).dropFirst(Self.keptBackups) {
+            try? FileManager.default.removeItem(at: old)
+        }
+    }
+
     private func copyToChosenFolder(_ data: Data, name: String) {
         guard let bookmark = settings.backupFolderBookmark else { return }
         var isStale = false
@@ -116,6 +127,7 @@ final class BackupService {
             let isScoped = folder.startAccessingSecurityScopedResource()
             defer { if isScoped { folder.stopAccessingSecurityScopedResource() } }
             try data.write(to: folder.appending(path: name), options: .atomic)
+            pruneOldCopies(in: folder)
             if isStale { settings.backupFolderBookmark = try? folder.bookmarkData() }
             folderProblem = nil
         } catch {
