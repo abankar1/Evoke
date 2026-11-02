@@ -1,0 +1,359 @@
+import ReminderCore
+import SwiftData
+import SwiftUI
+import TipKit
+
+struct RemindersView: View {
+    /// What the editor sheet is open for.
+    private struct EditorRequest: Identifiable {
+        let spec: ReminderSpec
+        let isNew: Bool
+        var id: UUID { spec.id }
+    }
+
+    @Environment(ReminderStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+    @Environment(AlertCoordinator.self) private var coordinator
+    @Environment(\.openURL) private var openURL
+    @Query private var items: [ReminderItem]
+    @Query private var records: [OccurrenceRecord]
+    @Query(sort: \CategoryItem.sortOrder) private var categoryItems: [CategoryItem]
+
+    @State private var search = ""
+    @State private var categoryFilter: UUID?
+    @State private var editor: EditorRequest?
+    @State private var isQuickAdding = false
+
+    private let quickAddTip = QuickAddTip()
+    private let swipeTip = SwipeToFinishTip()
+
+    var body: some View {
+        NavigationStack {
+            // Reminders fall due on the minute, so that's how often sections can change.
+            TimelineView(.everyMinute) { context in
+                content(now: context.date)
+            }
+            .navigationTitle(categories.first { $0.id == categoryFilter }?.name ?? "Reminders")
+            .searchable(text: $search, prompt: "Search reminders")
+            .toolbar {
+                // Filtering needs categories to choose between, and there are none until one is made in Settings.
+                if !categories.isEmpty || categoryFilter != nil {
+                    ToolbarItem(placement: .topBarLeading) { filterMenu }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Reminder", systemImage: "plus") {
+                        editor = EditorRequest(spec: settings.newReminder(), isNew: true)
+                    }
+                }
+            }
+            .sheet(item: $editor) { request in
+                ReminderEditorView(spec: request.spec, isNew: request.isNew)
+            }
+        }
+    }
+
+    private var categories: [CategorySpec] { categoryItems.map(\.spec) }
+
+    private func content(now: Date) -> some View {
+        let calendar = store.calendar
+        let groups = ReminderList.groups(
+            reminders: items.map(\.spec), states: records.map(\.state), categoryID: categoryFilter, search: search,
+            now: now, calendar: calendar)
+        return List {
+            if coordinator.notificationAccess == .denied {
+                notificationsOffSection
+            }
+            if !groups.isEmpty, !isQuickAdding {
+                TipView(swipeTip)
+                    .listRowBackground(Color.clear)
+            }
+            ForEach(groups) { group in
+                Section(group.section.title) {
+                    ForEach(group.rows) { row in
+                        rowView(row, now: now)
+                    }
+                }
+            }
+        }
+        .overlay {
+            // At large text sizes the keyboard and time chips would land on top of it.
+            if groups.isEmpty, !isQuickAdding { emptyState }
+        }
+        .safeAreaBar(edge: .bottom) {
+            // A bar lays its children on top of each other, so these need a stack to sit one above the other.
+            VStack(spacing: 8) {
+                if !isQuickAdding {
+                    TipView(quickAddTip)
+                        .padding(.horizontal)
+                }
+                QuickAddBar(
+                    isActive: $isQuickAdding,
+                    times: QuickTimes.options(
+                        now: now, calendar: calendar, morningHour: settings.morningHour, eveningHour: settings.eveningHour),
+                    onAdd: { title, start in
+                        store.save(settings.newReminder(title: title.isEmpty ? "Reminder" : title, start: start))
+                    },
+                    onPick: { title in
+                        var spec = settings.newReminder(title: title)
+                        spec.categoryID = categoryFilter
+                        editor = EditorRequest(spec: spec, isNew: true)
+                    })
+            }
+            // The list carries on underneath, and with the keyboard up it would show through the time buttons.
+            .background {
+                if isQuickAdding {
+                    Color(.systemGroupedBackground)
+                        .ignoresSafeArea()
+                }
+            }
+        }
+        .onChange(of: isQuickAdding) { _, isTyping in
+            // Using the field is what the tip asks for, so it has done its job.
+            if isTyping { quickAddTip.invalidate(reason: .actionPerformed) }
+        }
+    }
+
+    private var notificationsOffSection: some View {
+        Section {
+            Label("Notifications are off, so reminders can't alert you.", systemImage: "bell.slash")
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            }
+        }
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        if !search.isEmpty {
+            ContentUnavailableView.search(text: search)
+        } else if categoryFilter != nil {
+            ContentUnavailableView("Nothing in This Category", systemImage: "tag")
+        } else {
+            ContentUnavailableView(
+                "No Reminders Yet", systemImage: "bell",
+                description: Text("Type one below, or tap + for more options."))
+        }
+    }
+
+    private var filterMenu: some View {
+        Menu {
+            Picker("Category", selection: $categoryFilter) {
+                Label("All Reminders", systemImage: "tray.full").tag(UUID?.none)
+                ForEach(categories) { category in
+                    Label(category.name, systemImage: category.symbolName).tag(UUID?.some(category.id))
+                }
+            }
+        } label: {
+            Label("Filter", systemImage: categoryFilter == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+        }
+    }
+
+    private func rowView(_ row: ReminderList.Row, now: Date) -> some View {
+        let isDone = row.status.section == .done
+        return ReminderRowView(
+            row: row, category: categories.first { $0.id == row.reminder.categoryID }, now: now,
+            onToggle: { toggle(row) }
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            editor = EditorRequest(spec: row.reminder, isNew: false)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button(isDone ? "Reopen" : "Done", systemImage: isDone ? "arrow.uturn.backward" : "checkmark") {
+                toggle(row)
+            }
+            .tint(isDone ? .blue : .green)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                store.delete(id: row.id)
+            }
+        }
+        .contextMenu {
+            Button(isDone ? "Reopen" : "Done", systemImage: isDone ? "arrow.uturn.backward" : "checkmark") {
+                toggle(row)
+            }
+            if row.status.section == .due || row.status.snoozedUntil != nil {
+                Menu("Snooze", systemImage: "zzz") {
+                    ForEach(SnoozeChoice.quickMinutes, id: \.self) { minutes in
+                        Button(RuleDescriber.duration(minutes: minutes)) {
+                            Task { await coordinator.snooze(row.id, until: .now.addingTimeInterval(TimeInterval(minutes * 60))) }
+                        }
+                    }
+                }
+            }
+            ShareLink(item: shareItem(for: row.reminder), preview: SharePreview(row.reminder.title.isEmpty ? "Reminder" : row.reminder.title))
+            Divider()
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                store.delete(id: row.id)
+            }
+        }
+    }
+
+    private func shareItem(for reminder: ReminderSpec) -> ReminderShareItem {
+        ReminderShareItem(spec: reminder, categoryName: categories.first { $0.id == reminder.categoryID }?.name)
+    }
+
+    private func toggle(_ row: ReminderList.Row) {
+        if row.status.section == .done {
+            store.reopen(id: row.id)
+        } else {
+            Task { await coordinator.markDone(row.id) }
+        }
+    }
+}
+
+private struct ReminderRowView: View {
+    let row: ReminderList.Row
+    let category: CategorySpec?
+    let now: Date
+    let onToggle: () -> Void
+
+    var body: some View {
+        let isDone = row.status.section == .done
+        let progress = NotesChecklist.progress(row.reminder.notes)
+        HStack(spacing: 12) {
+            Button(action: onToggle) {
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(category?.color ?? .accentColor)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isDone ? "Reopen" : "Done")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.reminder.title.isEmpty ? "Reminder" : row.reminder.title)
+                    .foregroundStyle(isDone ? .secondary : .primary)
+                let subtitle = ReminderFormat.subtitle(for: row, now: now)
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(row.status.section == .due ? .red : .secondary)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if progress.total > 0 {
+                Label("\(progress.done)/\(progress.total)", systemImage: "checklist")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .labelStyle(.titleAndIcon)
+                    .accessibilityLabel("\(progress.done) of \(progress.total) items done")
+            }
+            if row.reminder.alertStyle == .alarm {
+                Image(systemName: "alarm.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Alarm")
+            }
+            if let category {
+                Image(systemName: category.symbolName)
+                    .font(.footnote)
+                    .foregroundStyle(category.color)
+                    .accessibilityLabel(category.name)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: isDone ? "Reopen" : "Done", onToggle)
+    }
+}
+
+/// Add a reminder in a couple of taps: type, then pick a time.
+private struct QuickAddBar: View {
+    @Binding var isActive: Bool
+    let times: [QuickTime]
+    let onAdd: (String, LocalDateTime) -> Void
+    let onPick: (String) -> Void
+
+    @State private var title = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if isFocused {
+                ChipFlow(spacing: 8) {
+                    ForEach(times) { time in
+                        Button(time.label) { add(at: time) }
+                    }
+                    Button("Pick…") {
+                        let text = title
+                        finish()
+                        onPick(text)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .padding(.horizontal)
+            }
+            TextField("Quick reminder", text: $title)
+                .focused($isFocused)
+                .submitLabel(.done)
+                .onSubmit { addWithDefaultTime() }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .padding(.horizontal)
+        }
+        .padding(.top, isFocused ? 12 : 0)
+        .padding(.bottom, 8)
+        .onChange(of: isFocused) { _, focused in isActive = focused }
+    }
+
+    private func add(at time: QuickTime) {
+        let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        finish()
+        onAdd(text, time.start)
+    }
+
+    /// Return with nothing typed just closes the keyboard.
+    private func addWithDefaultTime() {
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, times.count > 1 else {
+            finish()
+            return
+        }
+        add(at: times[1])
+    }
+
+    private func finish() {
+        title = ""
+        isFocused = false
+    }
+}
+
+/// Chips in rows, wrapping when the next one won't fit. A horizontal scroll view is the obvious home for these, but
+/// it drops quick taps for up to a second after typing, which is exactly when they get tapped.
+struct ChipFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let frames = Self.frames(for: subviews.map { $0.sizeThatFits(.unspecified) }, width: width, spacing: spacing)
+        return CGSize(
+            width: proposal.width ?? frames.map(\.maxX).max() ?? 0,
+            height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        for (subview, frame) in zip(subviews, Self.frames(for: sizes, width: bounds.width, spacing: spacing)) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    static func frames(for sizes: [CGSize], width: CGFloat, spacing: CGFloat) -> [CGRect] {
+        var frames: [CGRect] = []
+        var origin = CGPoint.zero
+        var rowHeight: CGFloat = 0
+        for size in sizes {
+            if origin.x > 0 && origin.x + size.width > width {
+                origin = CGPoint(x: 0, y: origin.y + rowHeight + spacing)
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: origin, size: CGSize(width: min(size.width, width), height: size.height)))
+            origin.x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return frames
+    }
+}

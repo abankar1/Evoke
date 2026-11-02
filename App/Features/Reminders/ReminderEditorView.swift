@@ -1,0 +1,382 @@
+import ReminderCore
+import SwiftData
+import SwiftUI
+import TipKit
+
+/// The essentials up front, with everything else out of the way under More Options.
+struct ReminderEditorView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ReminderStore.self) private var store
+    @Environment(AlertCoordinator.self) private var coordinator
+    @Query(sort: \CategoryItem.sortOrder) private var categoryItems: [CategoryItem]
+
+    let spec: ReminderSpec
+    let isNew: Bool
+
+    @State private var draft: ReminderDraft
+    @State private var showsMoreOptions: Bool
+    @State private var confirmsDelete = false
+    @FocusState private var isTitleFocused: Bool
+
+    private let alarmTip = AlarmStyleTip()
+
+    init(spec: ReminderSpec, isNew: Bool) {
+        self.spec = spec
+        self.isNew = isNew
+        var draft = ReminderDraft(spec: spec, calendar: Calendar.reminders())
+        if isNew { draft.hasTime = true }
+        _draft = State(initialValue: draft)
+        _showsMoreOptions = State(initialValue: Self.hasMoreOptions(draft))
+    }
+
+    private static func hasMoreOptions(_ draft: ReminderDraft) -> Bool {
+        !draft.preAlarmMinutes.isEmpty || draft.nag != nil || draft.dayMinder != nil || draft.categoryID != nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                titleSection
+                whenSection
+                alertSection
+                moreOptionsSection
+                if !isNew { deleteSection }
+            }
+            .navigationTitle(isNew ? "New Reminder" : "Edit Reminder")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                if !isNew {
+                    ToolbarItem(placement: .secondaryAction) {
+                        ShareLink(
+                            item: ReminderShareItem(spec: draft.applied(to: spec, calendar: store.calendar), categoryName: categoryName),
+                            preview: SharePreview(draft.title))
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .disabled(!canSave)
+                }
+            }
+            .onAppear {
+                if isNew && draft.title.isEmpty { isTitleFocused = true }
+            }
+        }
+    }
+
+    private var titleSection: some View {
+        Section {
+            TextField("Title", text: $draft.title, axis: .vertical)
+                .focused($isTitleFocused)
+                .submitLabel(.done)
+                .accessibilityLabel("Title")
+                // A field that wraps takes Return as a new line, but a title is one line that's finished.
+                .onChange(of: draft.title) { _, title in
+                    guard title.contains(where: \.isNewline) else { return }
+                    draft.title = title.filter { !$0.isNewline }
+                    isTitleFocused = false
+                }
+            NotesEditor(notes: $draft.notes)
+        }
+    }
+
+    private var whenSection: some View {
+        Section {
+            Picker("Remind Me", selection: $draft.timing.animation()) {
+                ForEach(ReminderDraft.Timing.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            switch draft.timing {
+            case .time:
+                DatePicker("When", selection: $draft.when)
+                NavigationLink {
+                    RepeatEditorView(rule: $draft.recurrence, start: start)
+                } label: {
+                    LabeledContent("Repeat", value: draft.recurrence == nil ? "Never" : RuleDescriber.describe(draft.recurrence, start: start))
+                }
+            case .place:
+                NavigationLink {
+                    PlacePickerView(place: $draft.place)
+                } label: {
+                    LabeledContent("Place", value: draft.place?.placeName ?? "Choose")
+                }
+            case .none:
+                EmptyView()
+            }
+        } footer: {
+            if draft.timing == .place {
+                if coordinator.locationAccess == .denied {
+                    Text("Location access is off for Nudge in Settings, so this can't alert you until it's on.")
+                } else {
+                    Text("Places arrive as notifications, and iOS watches about 20 at a time.")
+                }
+            }
+        }
+    }
+
+    private var alertSection: some View {
+        Section {
+            if draft.timing == .time {
+                Picker("Alert", selection: $draft.alertStyle) {
+                    Text("Notification").tag(AlertStyle.notification)
+                    Text("Alarm").tag(AlertStyle.alarm)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .popoverTip(alarmTip)
+            }
+            NavigationLink {
+                SoundPickerView(selection: $draft.soundID)
+            } label: {
+                LabeledContent("Sound", value: SoundCatalog.shared.name(id: draft.soundID))
+            }
+        } footer: {
+            if draft.timing != .time {
+                EmptyView()
+            } else if draft.alertStyle == .notification {
+                Text("Choose Alarm to ring through Silent mode and Focus.")
+            } else if coordinator.alarmAccess == .denied {
+                Text("Alarms are turned off for Nudge in Settings, so this will arrive as a notification.")
+            }
+        }
+    }
+
+    private var moreOptionsSection: some View {
+        Section {
+            DisclosureGroup("More Options", isExpanded: $showsMoreOptions) {
+                Picker("Category", selection: $draft.categoryID) {
+                    Text("None").tag(UUID?.none)
+                    ForEach(categoryItems.map(\.spec)) { category in
+                        Text(category.name).tag(UUID?.some(category.id))
+                    }
+                }
+                if draft.timing == .time {
+                    NavigationLink {
+                        PreAlarmsView(minutes: $draft.preAlarmMinutes)
+                    } label: {
+                        LabeledContent("Pre-Alarms", value: draft.preAlarmMinutes.isEmpty ? "None" : "\(draft.preAlarmMinutes.count)")
+                    }
+                    NavigationLink {
+                        NagEditorView(nag: $draft.nag, asAlarm: draft.alertStyle == .alarm && coordinator.alarmAccess != .denied)
+                    } label: {
+                        LabeledContent("Nag Me", value: draft.nag.map { RuleDescriber.duration(minutes: $0.intervalMinutes) } ?? "Off")
+                    }
+                    NavigationLink {
+                        DayMinderEditorView(dayMinder: $draft.dayMinder, start: start)
+                    } label: {
+                        LabeledContent("DayMinder", value: draft.dayMinder.map { "\($0.slotOffsets.count) alerts" } ?? "Off")
+                    }
+                }
+                Picker("Snooze For", selection: $draft.snoozeMinutes) {
+                    ForEach(SnoozeChoice.quickMinutes, id: \.self) { minutes in
+                        Text(RuleDescriber.duration(minutes: minutes)).tag(minutes)
+                    }
+                }
+            }
+        }
+    }
+
+    private var deleteSection: some View {
+        Section {
+            Button("Delete Reminder", role: .destructive) {
+                confirmsDelete = true
+            }
+            .confirmationDialog("Delete this reminder?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    store.delete(id: spec.id)
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    private var start: LocalDateTime {
+        LocalDateTime(draft.when, calendar: store.calendar)
+    }
+
+    private var categoryName: String? {
+        categoryItems.map(\.spec).first { $0.id == draft.categoryID }?.name
+    }
+
+    private var canSave: Bool {
+        !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (draft.timing != .place || draft.place != nil)
+    }
+
+    private func save() {
+        store.save(draft.applied(to: spec, calendar: store.calendar))
+        dismiss()
+    }
+}
+
+/// Plain notes, or a list of tick boxes once they've been made into a checklist.
+private struct NotesEditor: View {
+    @Binding var notes: String
+    @State private var newItem = ""
+
+    var body: some View {
+        if NotesChecklist.isChecklist(notes) {
+            checklist
+        } else {
+            TextField("Notes", text: $notes, axis: .vertical)
+                .lineLimit(1...8)
+                .accessibilityLabel("Notes")
+            if !notes.isEmpty {
+                Button("Make Checklist", systemImage: "checklist") {
+                    notes = NotesChecklist.makeChecklist(notes)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var checklist: some View {
+        let items = NotesChecklist.items(notes)
+        ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+            HStack {
+                Button {
+                    notes = NotesChecklist.toggleItem(at: index, in: notes)
+                } label: {
+                    Image(systemName: item.isChecked ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(item.isChecked ? Color.accentColor : .secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(item.isChecked ? "Checked" : "Not checked")
+                TextField("Item", text: binding(forItemAt: index))
+            }
+        }
+        .onDelete { offsets in
+            var remaining = items
+            remaining.remove(atOffsets: offsets)
+            notes = NotesChecklist.notes(from: remaining)
+        }
+        TextField("Add Item", text: $newItem)
+            .onSubmit {
+                let text = newItem.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { return }
+                notes = NotesChecklist.notes(from: items + [ChecklistItem(text: text, isChecked: false)])
+                newItem = ""
+            }
+        Button("Make Plain Notes", systemImage: "text.alignleft") {
+            notes = NotesChecklist.makePlain(notes)
+        }
+    }
+
+    private func binding(forItemAt index: Int) -> Binding<String> {
+        Binding {
+            let items = NotesChecklist.items(notes)
+            return items.indices.contains(index) ? items[index].text : ""
+        } set: { text in
+            var items = NotesChecklist.items(notes)
+            guard items.indices.contains(index) else { return }
+            items[index].text = text
+            notes = NotesChecklist.notes(from: items)
+        }
+    }
+}
+
+struct PreAlarmsView: View {
+    private static let options = [5, 10, 15, 30, 60, 120, 360, 1_440, 2_880, 10_080]
+
+    @Binding var minutes: [Int]
+
+    var body: some View {
+        List(Self.options, id: \.self) { option in
+            SelectionRow("\(RuleDescriber.duration(minutes: option)) before", isSelected: minutes.contains(option)) {
+                if let index = minutes.firstIndex(of: option) {
+                    minutes.remove(at: index)
+                } else {
+                    minutes.append(option)
+                }
+            }
+        }
+        .navigationTitle("Pre-Alarms")
+    }
+}
+
+struct NagEditorView: View {
+    private static let intervals = [1, 2, 5, 10, 15, 30, 60]
+    private static let durations = [15, 30, 60, 120, 240, 480, 1_440]
+
+    @Binding var nag: Nag?
+    let asAlarm: Bool
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Nag Me", isOn: Binding {
+                    nag != nil
+                } set: { isOn in
+                    nag = isOn ? Nag(intervalMinutes: 5, maxDurationMinutes: 60) : nil
+                })
+                if let nag {
+                    Picker("Every", selection: Binding {
+                        nag.intervalMinutes
+                    } set: {
+                        self.nag = Nag(intervalMinutes: $0, maxDurationMinutes: nag.maxDurationMinutes)
+                    }) {
+                        ForEach(Self.intervals, id: \.self) { Text(RuleDescriber.duration(minutes: $0)).tag($0) }
+                    }
+                    Picker("For Up To", selection: Binding {
+                        nag.maxDurationMinutes
+                    } set: {
+                        self.nag = Nag(intervalMinutes: nag.intervalMinutes, maxDurationMinutes: $0)
+                    }) {
+                        ForEach(Self.durations, id: \.self) { Text(RuleDescriber.duration(minutes: $0)).tag($0) }
+                    }
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Keeps alerting until you mark the reminder done or the time runs out. A DayMinder takes the place of this.")
+                    if let nag, let limit = RuleDescriber.limit(of: nag, asAlarm: asAlarm) {
+                        Text(limit)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Nag Me")
+    }
+}
+
+struct DayMinderEditorView: View {
+    private static let intervals = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180]
+
+    @Binding var dayMinder: DayMinder?
+    let start: LocalDateTime
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("DayMinder", isOn: Binding {
+                    dayMinder != nil
+                } set: { isOn in
+                    dayMinder = isOn ? DayMinder(everyMinutes: 45, durationMinutes: 480) : nil
+                })
+                if let dayMinder {
+                    Picker("Every", selection: Binding {
+                        dayMinder.everyMinutes
+                    } set: {
+                        self.dayMinder = DayMinder(everyMinutes: $0, durationMinutes: dayMinder.durationMinutes)
+                    }) {
+                        ForEach(Self.intervals, id: \.self) { Text(RuleDescriber.duration(minutes: $0)).tag($0) }
+                    }
+                    Picker("For", selection: Binding {
+                        dayMinder.durationMinutes
+                    } set: {
+                        self.dayMinder = DayMinder(everyMinutes: dayMinder.everyMinutes, durationMinutes: $0)
+                    }) {
+                        ForEach(1...16, id: \.self) { Text(RuleDescriber.duration(minutes: $0 * 60)).tag($0 * 60) }
+                    }
+                }
+            } footer: {
+                if let dayMinder {
+                    Text(RuleDescriber.describe(dayMinder, start: start))
+                } else {
+                    Text("Alerts at regular times through the day, every day the reminder occurs.")
+                }
+            }
+        }
+        .navigationTitle("DayMinder")
+    }
+}
