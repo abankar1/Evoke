@@ -39,7 +39,7 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Tap **End Timer** on an earlier step. | The rest of the queue is cancelled. |
 | Start a count-up timer and lock the phone. | It counts up on the Lock Screen, with Pause and Stop. |
 | Tap a running timer, then turn the phone sideways. | Huge digits, and the screen stays on. |
-| Tap **Edit** next to Quick Timer. Change one, add one and delete one. | The buttons under Quick Timer match. With 7, **+** is greyed out. |
+| Tap the pencil after the Quick Timer buttons. Change one, add one and delete one. | The buttons under Quick Timer match. With 7, **+** is greyed out. |
 | Start a timer set to **Notification** and leave the app. | When it ends, the card says **Time's up** and how long the timer was, with no buttons. It goes when you open the app or clear the notification. |
 | Touch and hold that timer's notification and tap **Restart**. | The timer runs again from the start. |
 

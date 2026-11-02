@@ -158,24 +158,21 @@ private struct QuickTimerSection: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(seconds < 1)
-            if !settings.quickTimers.isEmpty {
-                ChipFlow(spacing: 8) {
-                    ForEach(settings.quickTimers) { preset in
-                        Button("\(preset.name) \(TimerMath.clock(preset.duration))") {
-                            onStart(preset.duration, "\(preset.name) is ready", preset.name)
-                        }
+            ChipFlow(spacing: 8) {
+                ForEach(settings.quickTimers) { preset in
+                    Button("\(preset.name) \(TimerMath.clock(preset.duration))") {
+                        onStart(preset.duration, "\(preset.name) is ready", preset.name)
                     }
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
+                // Beside the buttons it changes, and still there to add one if they've all been deleted.
+                Button("Edit Quick Timers", systemImage: "pencil", action: onEdit)
+                    .labelStyle(.iconOnly)
+                    .tint(.secondary)
             }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
         } header: {
-            HStack {
-                Text("Quick Timer")
-                Spacer()
-                Button("Edit", action: onEdit)
-                    .accessibilityLabel("Edit Quick Timers")
-            }
+            Text("Quick Timer")
         }
     }
 }
@@ -252,14 +249,14 @@ private struct TimerRow: View {
     }
 }
 
-/// Hours, minutes and seconds on three wheels, from 1 second up to 999 hours.
+/// Hours, minutes and seconds on three wheels, from 1 second up to 7 days.
 struct DurationPicker: View {
     @Binding var seconds: TimeInterval
 
     var body: some View {
         let total = Int(seconds)
         HStack(spacing: 0) {
-            wheel("Hours", unit: "hr", range: 0...999, value: total / 3_600) { set(hours: $0, minutes: total % 3_600 / 60, seconds: total % 60) }
+            wheel("Hours", unit: "hr", range: 0...Int(TimerMath.maximumDuration) / 3_600, value: total / 3_600) { set(hours: $0, minutes: total % 3_600 / 60, seconds: total % 60) }
             wheel("Minutes", unit: "min", range: 0...59, value: total % 3_600 / 60) { set(hours: total / 3_600, minutes: $0, seconds: total % 60) }
             wheel("Seconds", unit: "sec", range: 0...59, value: total % 60) { set(hours: total / 3_600, minutes: total % 3_600 / 60, seconds: $0) }
         }
@@ -267,7 +264,8 @@ struct DurationPicker: View {
     }
 
     private func set(hours: Int, minutes: Int, seconds: Int) {
-        self.seconds = TimeInterval(hours * 3_600 + minutes * 60 + seconds)
+        // The hours wheel can reach 168 with minutes still set, which would go past 7 days.
+        self.seconds = min(TimeInterval(hours * 3_600 + minutes * 60 + seconds), TimerMath.maximumDuration)
     }
 
     private func wheel(

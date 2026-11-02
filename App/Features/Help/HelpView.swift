@@ -78,7 +78,7 @@ struct HelpArticle: Identifiable {
             ("Good to know", "Places arrive as notifications, and iOS watches about 20 at a time, so only the first 20 are active. Nudge needs location access for this."),
         ]),
         HelpArticle(title: "Timers", symbolName: "timer", sections: [
-            ("Tap, spin and go", "Spin the wheels and tap **Start**, or tap one of the buttons below them. These quick timers go away when they stop. Tap **Edit** next to Quick Timer to change those buttons, delete them or add your own, up to 7."),
+            ("Tap, spin and go", "Spin the wheels and tap **Start**, or tap one of the buttons below them. These quick timers go away when they stop. Tap the pencil after them to change those buttons, delete them or add your own, up to 7."),
             ("Saved timers", "Tap **+** to save a timer you use often. It can count down, count up, or run a **queue** of steps one after another, with an alert at the end of each."),
             ("Super size", "Tap a running timer for digits big enough to read across a room. The screen stays on, and it works sideways too. Tap anywhere to pause."),
             ("On the Lock Screen", "Running timers appear on the Lock Screen and in the Dynamic Island, with buttons to pause and stop them. When one runs out, it says how long it ran."),
