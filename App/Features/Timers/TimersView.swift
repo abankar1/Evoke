@@ -142,11 +142,14 @@ private struct QuickTimerSection: View {
     @FocusState private var isMessageFocused: Bool
 
     var body: some View {
+        // Each row would otherwise start its divider wherever its first text happens to be.
         Section {
             DurationPicker(seconds: $seconds)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             TextField("Message (optional)", text: $message)
                 .focused($isMessageFocused)
                 .submitLabel(.done)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Button {
                 isMessageFocused = false
                 onStart(seconds, message, "Timer")
@@ -158,6 +161,7 @@ private struct QuickTimerSection: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(seconds < 1)
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             ChipFlow(spacing: 8) {
                 ForEach(settings.quickTimers) { preset in
                     Button("\(preset.name) \(TimerMath.clock(preset.duration))") {
@@ -171,8 +175,6 @@ private struct QuickTimerSection: View {
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
-        } header: {
-            Text("Quick Timer")
         }
     }
 }
