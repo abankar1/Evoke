@@ -1,0 +1,83 @@
+# iPhone test list
+
+These are the things a Simulator can't prove. Alarms have never run at all yet, because the Simulator refuses AlarmKit, so start with section 1.
+
+## Before you start
+
+1. Delete any earlier build of this app from the iPhone. With a free Apple ID, the old copy can use up the slots the new one needs.
+2. Connect the iPhone, open `Nudge.xcodeproj`, choose your iPhone at the top of the Xcode window, and press Run.
+3. If iOS won't open the app, go to Settings > General > VPN & Device Management and trust your Apple ID.
+4. Turn the ringer up. Alarms are meant to be loud.
+
+The test buttons below are under Settings > Schedule, which only exists when you run from Xcode. A build from a free Apple ID stops opening after 7 days, and running it from Xcode again fixes that.
+
+## 1. Alarms
+
+| Try this | What should happen |
+|---|---|
+| Tap **Add a Test Alarm** and allow alarms. Turn on Silent mode and lock the phone. | It rings at the next full minute, with sound, on the Lock Screen. |
+| When it rings, check the button says **Snooze 10 min**, then tap it. | The ring stops and nothing stays on the Lock Screen. Nudge shows the reminder as snoozed, and it rings again 10 minutes later. |
+| When it rings, tap **Stop**. | The reminder moves to Done. |
+| Add a test alarm and keep Nudge open. | When it rings, Nudge's pop-up opens as well as iOS's alarm. **Done** or **Snooze** in the pop-up silences the alarm, and **Stop** on iOS's alarm closes the pop-up. |
+| Add a reminder with **Alarm** and **Nag Me** on. When it rings, tap **Stop**. | That ring ends, and the next nag still comes. |
+| When a nag rings, tap **Done**. | The ring ends, no more nags come, and the reminder moves to Done. |
+| Set an **Alarm** reminder to nag every 1 min for 2 hr. | The Nag Me screen says alarms can't nag more often than every 2 min, and that they stop after about 30 min unless you open the app. |
+| Choose a sound for an alarm reminder. | The alarm plays that sound. |
+| Quit the app by swiping it away, then let an alarm ring and tap **Done**. | It still finishes the reminder. |
+
+## 2. Timers
+
+| Try this | What should happen |
+|---|---|
+| Start a preset, then lock the phone. | The countdown shows on the Lock Screen and in the Dynamic Island. |
+| Pause and resume it from the Lock Screen. | The ring moves later by the time spent paused. |
+| Let it ring. | The alarm says how long the timer was, such as *Time's up · 5 min timer*. |
+| Let it ring and tap **Repeat**. | It runs again from the start, and the app shows it running. |
+| Make a queue with three 10-second steps. | One alert per step, in order, each saying what's next. |
+| Pause a queue, then resume it. | The remaining steps move later by the time spent paused. |
+| Tap **Stop** on a queue's last alarm. | The Lock Screen card goes away. |
+| Tap **End Timer** on an earlier step. | The rest of the queue is cancelled. |
+| Start a count-up timer and lock the phone. | It counts up on the Lock Screen, with Pause and Stop. |
+| Tap a running timer, then turn the phone sideways. | Huge digits, and the screen stays on. |
+| Tap **Edit** next to Quick Timer. Change one, add one and delete one. | The buttons under Quick Timer match. With 7, **+** is greyed out. |
+| Start a timer set to **Notification** and leave the app. | When it ends, the card says **Time's up** and how long the timer was, with no buttons. It goes when you open the app or clear the notification. |
+| Touch and hold that timer's notification and tap **Restart**. | The timer runs again from the start. |
+
+## 3. Notifications
+
+| Try this | What should happen |
+|---|---|
+| Tap **Add a Reminder That Nags**, lock the phone and let it nag three times. Touch and hold one on the Lock Screen. | The checklist appears above Done and the three snooze times. |
+| Tick an item. | It ticks there, and the tick is in the app afterwards. |
+| Tap **Done**. | Every notification from that reminder goes, and no more nags come. |
+| Set a reminder to nag every 1 min for 2 hr and leave the app closed. | After about 56 min a notification asks you to open Nudge. Opening it lines up the next nags. |
+| Add a reminder without choosing a sound and let it go off with the ringer on. | You hear Nudge's Classic Bell for about 4 seconds, not the iOS sound. |
+| Add a reminder for more than a week away, close the app and leave it for a day. | Nothing goes wrong. iOS should let the app top up its schedule in the background. |
+
+## 4. Places
+
+| Try this | What should happen |
+|---|---|
+| Make a reminder for somewhere you can walk to, set to **Arriving**. Leave, then come back. | A notification when you arrive, even with the app closed. Touch and hold it and only **Done** is offered. |
+| Set one to **Leaving**. | A notification as you leave. |
+| Turn on **Every Time**, then tap **Done** on the notification. | It alerts again the next time. |
+
+## 5. Everything else
+
+| Try this | What should happen |
+|---|---|
+| Say "Add a reminder in Nudge", and "Start a timer in Nudge". | Siri asks what it needs and does it. |
+| Open the Shortcuts app and search for Nudge. | Four actions are there. |
+| Settings > Import from Reminders. | Your reminders are listed, and the ones you import keep their dates and repeats. Apple's app is unchanged. |
+| Touch and hold a reminder and tap Share, then send it to yourself. | You get text and a `.nudge` file. Opening the file offers to add the reminder. |
+| Settings > Backups > Back Up Now, delete a reminder, then restore. | The reminder comes back. |
+| Choose a folder in iCloud Drive under Backups. | Copies appear there. |
+| Add the Up Next widget to the Home Screen and the Lock Screen. | It shows what's coming and how many are due. |
+| If you have an Apple Watch, let a reminder go off. | The notification and its buttons appear on the Watch. |
+| Turn on VoiceOver and go through the main screens. | Everything is read out sensibly and can be used. |
+| Turn on Dark Mode and tap **Quick reminder** with a few reminders in the list. | The panel above the keyboard is dark too, and nothing shows through the time buttons. |
+| Look at the top left of Reminders and Timers, then add a category in Settings. | There's no filter button until the category exists. Then it filters by category. |
+
+## 6. AlarmKit Lab
+
+Settings > AlarmKit Lab runs the experiments in [alarmkit-lab.md](alarmkit-lab.md), which measure how AlarmKit really behaves. **Long title** matters most, followed by **Ignored alarm**, **Custom sound, 28 s**, and **Alarm limit**. When you're done, connect the iPhone and I can read the results from it, or use Share Log.
