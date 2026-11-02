@@ -1,0 +1,201 @@
+import Foundation
+import Observation
+import ReminderCore
+import SwiftData
+
+/// Every change to reminders and categories goes through here, from the app's screens and from intents, so
+/// `onChange` sees them all.
+@MainActor @Observable
+final class ReminderStore {
+    @ObservationIgnored let context: ModelContext
+    /// Runs after each change, for anything that follows the data (the alert schedule).
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    init(context: ModelContext) {
+        self.context = context
+    }
+
+    var calendar: Calendar { Calendar.reminders() }
+
+    // MARK: Reading
+
+    func reminders() -> [ReminderSpec] {
+        items().map(\.spec)
+    }
+
+    func reminder(id: UUID) -> ReminderSpec? {
+        item(id: id)?.spec
+    }
+
+    func occurrenceStates() -> [OccurrenceState] {
+        ((try? context.fetch(FetchDescriptor<OccurrenceRecord>())) ?? []).map(\.state)
+    }
+
+    func categories() -> [CategorySpec] {
+        let sorted = FetchDescriptor<CategoryItem>(sortBy: [SortDescriptor(\.sortOrder)])
+        return ((try? context.fetch(sorted)) ?? []).map(\.spec)
+    }
+
+    func status(of reminder: ReminderSpec, now: Date = .now) -> ReminderStatus {
+        ReminderTimeline.status(of: reminder, states: occurrenceStates(), now: now, calendar: calendar)
+    }
+
+    // MARK: Reminders
+
+    /// Adds `spec`, or replaces the reminder with its id. A new schedule starts from a clean slate, since the
+    /// recorded occurrences belonged to the old one.
+    func save(_ spec: ReminderSpec) {
+        if let existing = item(id: spec.id) {
+            if existing.spec.trigger != spec.trigger {
+                deleteRecords(for: spec.id)
+            }
+            existing.spec = spec
+        } else {
+            context.insert(ReminderItem(spec: spec))
+        }
+        commit()
+    }
+
+    func delete(id: UUID) {
+        deleteRecords(for: id)
+        if let item = item(id: id) {
+            context.delete(item)
+        }
+        commit()
+    }
+
+    func markDone(id: UUID, occurrence: LocalDateTime? = nil, now: Date = .now) {
+        guard let reminder = reminder(id: id) else { return }
+        apply(ReminderActions.markDone(reminder, states: occurrenceStates(), occurrence: occurrence, now: now, calendar: calendar))
+    }
+
+    /// False if there was nothing to snooze, like a reminder that goes off at a place.
+    @discardableResult
+    func snooze(id: UUID, until: Date, occurrence: LocalDateTime? = nil, now: Date = .now) -> Bool {
+        guard let reminder = reminder(id: id),
+              let change = ReminderActions.snooze(
+                reminder, states: occurrenceStates(), occurrence: occurrence, until: until, now: now, calendar: calendar)
+        else { return false }
+        apply(change)
+        return true
+    }
+
+    /// Takes a finished reminder back out of Done. Its history goes with it, so it picks up from the latest occurrence.
+    func reopen(id: UUID) {
+        guard var spec = reminder(id: id) else { return }
+        spec.isCompleted = false
+        spec.completedAt = nil
+        deleteRecords(for: id)
+        item(id: id)?.spec = spec
+        commit()
+    }
+
+    /// Ticks an item in a reminder's checklist.
+    func toggleChecklistItem(at index: Int, reminderID: UUID) {
+        guard var spec = reminder(id: reminderID) else { return }
+        spec.notes = NotesChecklist.toggleItem(at: index, in: spec.notes)
+        item(id: reminderID)?.spec = spec
+        commit()
+    }
+
+    /// Applies a tick made on a notification, which can be out of date.
+    func setChecklistItem(at index: Int, isChecked: Bool, reminderID: UUID) {
+        guard var spec = reminder(id: reminderID) else { return }
+        spec.notes = NotesChecklist.setItem(at: index, isChecked: isChecked, in: spec.notes)
+        item(id: reminderID)?.spec = spec
+        commit()
+    }
+
+    private func apply(_ change: ReminderChange) {
+        item(id: change.reminder.id)?.spec = change.reminder
+        let records = (try? context.fetch(records(for: change.reminder.id))) ?? []
+        for state in change.states {
+            if let record = records.first(where: { $0.occurrenceKey == state.occurrence.description }) {
+                record.state = state
+            } else {
+                context.insert(OccurrenceRecord(state: state))
+            }
+        }
+        commit()
+    }
+
+    // MARK: Categories
+
+    func save(_ category: CategorySpec) {
+        if let existing = categoryItem(id: category.id) {
+            existing.spec = category
+        } else {
+            context.insert(CategoryItem(spec: category))
+        }
+        commit()
+    }
+
+    /// Reminders in the category stay, with no category.
+    func deleteCategory(id: UUID) {
+        for item in items() where item.categoryID == id {
+            var spec = item.spec
+            spec.categoryID = nil
+            item.spec = spec
+        }
+        if let category = categoryItem(id: id) {
+            context.delete(category)
+        }
+        commit()
+    }
+
+    func moveCategories(from source: IndexSet, to destination: Int) {
+        var ordered = categories()
+        ordered.move(fromOffsets: source, toOffset: destination)
+        for (index, var category) in ordered.enumerated() {
+            category.sortOrder = index
+            categoryItem(id: category.id)?.spec = category
+        }
+        commit()
+    }
+
+    // MARK: Restoring
+
+    /// Swaps everything for what's in a backup.
+    func replaceAll(with envelope: BackupEnvelope) {
+        try? context.delete(model: ReminderItem.self)
+        try? context.delete(model: CategoryItem.self)
+        try? context.delete(model: OccurrenceRecord.self)
+        for category in envelope.categories { context.insert(CategoryItem(spec: category)) }
+        for reminder in envelope.reminders { context.insert(ReminderItem(spec: reminder)) }
+        for state in envelope.occurrenceStates { context.insert(OccurrenceRecord(state: state)) }
+        commit()
+    }
+
+    // MARK: Plumbing
+
+    private func items() -> [ReminderItem] {
+        (try? context.fetch(FetchDescriptor<ReminderItem>())) ?? []
+    }
+
+    private func item(id: UUID) -> ReminderItem? {
+        var descriptor = FetchDescriptor<ReminderItem>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first
+    }
+
+    private func categoryItem(id: UUID) -> CategoryItem? {
+        var descriptor = FetchDescriptor<CategoryItem>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first
+    }
+
+    private func records(for reminderID: UUID) -> FetchDescriptor<OccurrenceRecord> {
+        FetchDescriptor<OccurrenceRecord>(predicate: #Predicate { $0.reminderID == reminderID })
+    }
+
+    private func deleteRecords(for reminderID: UUID) {
+        for record in (try? context.fetch(records(for: reminderID))) ?? [] {
+            context.delete(record)
+        }
+    }
+
+    private func commit() {
+        try? context.save()
+        onChange?()
+    }
+}
