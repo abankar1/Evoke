@@ -95,11 +95,11 @@ struct TimerTests {
         #expect(TimerMath.queuePosition(of: [], elapsed: 0).isFinished)
     }
 
-    @Test func durationsStayBetweenOneSecondAnd999Hours() {
+    @Test func durationsStayBetweenOneSecondAndSevenDays() {
         #expect(TimerMath.clampedDuration(0) == 1)
         #expect(TimerMath.clampedDuration(90.4) == 90)
-        #expect(TimerMath.clampedDuration(3_596_400) == 3_596_400)
-        #expect(TimerMath.clampedDuration(5_000_000) == 3_596_400)
+        #expect(TimerMath.clampedDuration(604_800) == 604_800)
+        #expect(TimerMath.clampedDuration(3_596_400) == 604_800)
     }
 
     @Test func clockFormatting() {
@@ -116,7 +116,7 @@ struct TimerTests {
         #expect(TimerMath.length(600) == "10 min")
         #expect(TimerMath.length(3_900) == "1 hr 5 min")
         #expect(TimerMath.length(3_605) == "1 hr 5 sec")
-        #expect(TimerMath.length(3_596_400) == "999 hr")
+        #expect(TimerMath.length(604_800) == "168 hr")
         #expect(TimerMath.length(0) == "0 sec")
     }
 

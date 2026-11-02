@@ -127,9 +127,10 @@ public struct TimerRunState: Hashable, Codable, Sendable {
 
 public enum TimerMath {
     public static let minimumDuration: TimeInterval = 1
-    public static let maximumDuration: TimeInterval = 999 * 3_600
+    /// 7 days.
+    public static let maximumDuration: TimeInterval = 7 * 24 * 3_600
 
-    /// Whole seconds between 1 second and 999 hours.
+    /// Whole seconds between 1 second and 7 days.
     public static func clampedDuration(_ seconds: TimeInterval) -> TimeInterval {
         min(max(seconds.rounded(), minimumDuration), maximumDuration)
     }
