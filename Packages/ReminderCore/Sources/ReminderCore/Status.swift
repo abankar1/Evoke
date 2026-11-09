@@ -50,6 +50,10 @@ public enum ReminderTimeline {
         let byOccurrence = Dictionary(states.map { ($0.occurrence, $0) }, uniquingKeysWith: { _, last in last })
         func isDone(_ occurrence: Occurrence) -> Bool { byOccurrence[occurrence.local]?.doneAt != nil }
         func isSnoozed(_ occurrence: Occurrence) -> Bool { (byOccurrence[occurrence.local]?.snoozedUntil ?? now) > now }
+        /// Put off before it was due, so it comes back at the later time instead.
+        func isDelayed(_ occurrence: Occurrence) -> Bool {
+            (byOccurrence[occurrence.local]?.snoozedUntil).map { $0 > occurrence.date } ?? false
+        }
         func section(for date: Date) -> ReminderStatus.Section {
             LocalDate(date, calendar: calendar) == LocalDate(now, calendar: calendar) ? .today : .upcoming
         }
@@ -58,7 +62,7 @@ public enum ReminderTimeline {
         let ahead = RecurrenceEngine.occurrences(
             start: trigger.start, rule: trigger.recurrence, calendar: pinned, from: now, through: .distantFuture,
             limit: states.count + 2)
-        let next = ahead.first { $0.date > now && !isDone($0) }
+        let next = ahead.first { $0.date > now && !isDone($0) && !isDelayed($0) }
 
         let latest = RecurrenceEngine.latest(
             start: trigger.start, rule: trigger.recurrence, calendar: pinned, onOrBefore: now)
@@ -143,14 +147,70 @@ public enum ReminderActions {
         state.snoozeCount += 1
         return ReminderChange(reminder: reminder, states: [state])
     }
+
+    /// Takes one occurrence back out of Done, for when it was ticked by mistake. Nil if it wasn't done.
+    public static func reopen(_ reminder: ReminderSpec, states: [OccurrenceState], occurrence: LocalDateTime) -> ReminderChange? {
+        guard var state = states.first(where: { $0.reminderID == reminder.id && $0.occurrence == occurrence }),
+              state.doneAt != nil
+        else { return nil }
+        state.doneAt = nil
+        state.snoozedUntil = nil
+        var reminder = reminder
+        // Done on its last occurrence finished the whole reminder, so that comes back too.
+        reminder.isCompleted = false
+        reminder.completedAt = nil
+        return ReminderChange(reminder: reminder, states: [state])
+    }
+
+    public enum Delay: Sendable {
+        case hour, day
+    }
+
+    /// Where putting `reminder` off by `delay` takes it: on from now if it's due, or on from when it was going to go
+    /// off. Nil for a reminder with no time to move.
+    public static func delayedDate(
+        _ reminder: ReminderSpec, states: [OccurrenceState], by delay: Delay, now: Date, calendar: Calendar
+    ) -> Date? {
+        guard case .time = reminder.trigger, !reminder.isCompleted else { return nil }
+        let mine = states.filter { $0.reminderID == reminder.id }
+        let status = ReminderTimeline.status(of: reminder, states: mine, now: now, calendar: calendar)
+        let base: Date
+        switch status.section {
+        case .due: base = now
+        case .today, .upcoming: base = max(status.nextDate ?? now, now)
+        default: return nil
+        }
+        return switch delay {
+        case .hour: base.addingTimeInterval(3_600)
+        case .day: calendar.date(byAdding: .day, value: 1, to: base) ?? base.addingTimeInterval(86_400)
+        }
+    }
 }
 
 /// The reminders screen: everything that matches, grouped and in order.
 public enum ReminderList {
+    /// What the list shows. The choice is kept until it's changed back.
+    public enum Show: String, CaseIterable, Hashable, Sendable {
+        case upcoming, done, both
+    }
+
     public struct Row: Hashable, Sendable, Identifiable {
         public var reminder: ReminderSpec
         public var status: ReminderStatus
+        /// Set for one finished occurrence of a repeating reminder, which is listed in Done on its own.
+        public var doneOccurrence: LocalDateTime?
+        /// When it was marked done, for anything in Done.
+        public var doneAt: Date?
         public var id: UUID { reminder.id }
+        /// Unique in the list, where a repeating reminder can be in Done several times as well as still to come.
+        public var key: String { doneOccurrence.map { "\(reminder.id.uuidString)|\($0)" } ?? reminder.id.uuidString }
+
+        public init(reminder: ReminderSpec, status: ReminderStatus, doneOccurrence: LocalDateTime? = nil, doneAt: Date? = nil) {
+            self.reminder = reminder
+            self.status = status
+            self.doneOccurrence = doneOccurrence
+            self.doneAt = doneAt
+        }
     }
 
     public struct Group: Hashable, Sendable, Identifiable {
@@ -160,21 +220,37 @@ public enum ReminderList {
     }
 
     public static func groups(
-        reminders: [ReminderSpec], states: [OccurrenceState], categoryID: UUID? = nil, search: String = "", now: Date,
-        calendar: Calendar
+        reminders: [ReminderSpec], states: [OccurrenceState], categoryID: UUID? = nil, search: String = "",
+        show: Show = .both, now: Date, calendar: Calendar
     ) -> [Group] {
         let statesByReminder = Dictionary(grouping: states, by: \.reminderID)
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let rows = reminders
+        let matching = reminders
             .filter { categoryID == nil || $0.categoryID == categoryID }
             .filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.notes.localizedStandardContains(query) }
-            .map { reminder in
-                Row(
-                    reminder: reminder,
-                    status: ReminderTimeline.status(
-                        of: reminder, states: statesByReminder[reminder.id] ?? [], now: now, calendar: calendar))
+        var rows = matching.map { reminder in
+            let status = ReminderTimeline.status(
+                of: reminder, states: statesByReminder[reminder.id] ?? [], now: now, calendar: calendar)
+            return Row(reminder: reminder, status: status, doneAt: status.section == .done ? reminder.completedAt : nil)
+        }
+        // A repeating reminder carries on after each Done, so its finished occurrences are listed by themselves. One
+        // that has finished altogether is a single row, like a one-off.
+        for reminder in matching where !reminder.isCompleted {
+            for state in statesByReminder[reminder.id] ?? [] {
+                guard let doneAt = state.doneAt else { continue }
+                rows.append(Row(
+                    reminder: reminder, status: ReminderStatus(section: .done), doneOccurrence: state.occurrence,
+                    doneAt: doneAt))
             }
-        let bySection = Dictionary(grouping: rows, by: \.status.section)
+        }
+        let shown = rows.filter {
+            switch show {
+            case .upcoming: $0.status.section != .done
+            case .done: $0.status.section == .done
+            case .both: true
+            }
+        }
+        let bySection = Dictionary(grouping: shown, by: \.status.section)
         return ReminderStatus.Section.allCases.compactMap { section in
             guard let rows = bySection[section] else { return nil }
             return Group(section: section, rows: rows.sorted(by: order(for: section)))
@@ -190,7 +266,7 @@ public enum ReminderList {
         case .location, .noDate:
             { $0.reminder.createdAt > $1.reminder.createdAt }
         case .done:
-            { ($0.reminder.completedAt ?? .distantPast) > ($1.reminder.completedAt ?? .distantPast) }
+            { ($0.doneAt ?? .distantPast) > ($1.doneAt ?? .distantPast) }
         }
     }
 }

@@ -9,6 +9,8 @@ struct AlertPopupView: View {
     @Environment(AlertCoordinator.self) private var coordinator
 
     let reference: AlertReference
+    /// Shown as a way into the editor when the pop-up was opened from the list.
+    var onEdit: (() -> Void)?
 
     @State private var detent = PresentationDetent.medium
     @State private var showsSnoozeOptions = false
@@ -21,6 +23,9 @@ struct AlertPopupView: View {
                     header(reminder)
                     notes(reminder)
                     actions(reminder)
+                    if let onEdit {
+                        Button("Edit Reminder", systemImage: "pencil", action: onEdit)
+                    }
                 } else {
                     // Deleted between the alert firing and now.
                     ContentUnavailableView("Reminder Removed", systemImage: "bell.slash")
@@ -100,12 +105,29 @@ struct AlertPopupView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
 
+                HStack(spacing: 12) {
+                    delayButton("+1 Hour", by: .hour, accessibilityLabel: "Put off 1 hour")
+                    delayButton("+1 Day", by: .day, accessibilityLabel: "Put off 1 day")
+                }
+
                 DisclosureGroup("More Snooze Options", isExpanded: $showsSnoozeOptions.animation()) {
                     snoozeOptions
                         .padding(.top, 8)
                 }
             }
         }
+    }
+
+    private func delayButton(_ title: String, by delay: ReminderActions.Delay, accessibilityLabel: String) -> some View {
+        Button {
+            run { await coordinator.delay(reference.reminderID, by: delay) }
+        } label: {
+            Text(title)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .accessibilityLabel(accessibilityLabel)
     }
 
     private var snoozeOptions: some View {

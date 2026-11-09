@@ -54,6 +54,17 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Add a reminder without choosing a sound and let it go off with the ringer on. | You hear Nudge's Classic Bell for about 4 seconds, not the iOS sound. |
 | Add a reminder for more than a week away, close the app and leave it for a day. | Nothing goes wrong. iOS should let the app top up its schedule in the background. |
 
+## 3b. Putting a reminder off
+
+| Try this | What should happen |
+|---|---|
+| Tap a reminder in **Due**. | The pop-up opens with Done, Snooze, **+1 Hour**, **+1 Day** and **Edit Reminder**. |
+| Tap a reminder still to come. | The editor opens with **+1 Hour** and **+1 Day** at the top. Either one moves it on from its set time and closes the editor. |
+| Swipe a reminder left. | **+1 Hour** and **+1 Day** sit next to Delete. |
+| Touch and hold a reminder. | **1 Hour Later** and **1 Day Later** are at the top of the menu. |
+| Put off a reminder due at 17:00 by an hour, at 14:00. | It shows 18:00 and only goes off then, not at 17:00. |
+| Touch and hold a reminder's notification. | **Snooze 1 day** is under the other snooze times. |
+
 ## 4. Places
 
 | Try this | What should happen |

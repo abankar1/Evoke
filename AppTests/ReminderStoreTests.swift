@@ -64,6 +64,18 @@ struct ReminderStoreTests {
         #expect(store.status(of: spec).section != .due)
     }
 
+    @Test func reopeningAnOccurrenceMakesItDueAgainAndKeepsTheRest() throws {
+        let spec = dailyReminder(startingDaysAgo: 3)
+        store.save(spec)
+        let earlier = try #require(store.status(of: spec).occurrence?.local).adding(minutes: -1_440)
+        store.markDone(id: spec.id, occurrence: earlier)
+        store.markDone(id: spec.id)
+        let latest = try #require(store.occurrenceStates().first { $0.occurrence != earlier }?.occurrence)
+        store.reopen(id: spec.id, occurrence: latest)
+        #expect(store.status(of: spec).section == .due)
+        #expect(store.occurrenceStates().filter { $0.doneAt != nil }.map(\.occurrence) == [earlier])
+    }
+
     @Test func doneTwiceOnTheSameOccurrenceKeepsOneRecord() {
         let spec = dailyReminder(startingDaysAgo: 3)
         store.save(spec)
@@ -289,6 +301,20 @@ struct AppSettingsTests {
         let suite = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
         AppSettings(defaults: suite).morningHour = 7
         #expect(AppSettings(defaults: suite).morningHour == 7)
+    }
+
+    @Test func theRemindersFilterStaysUntilItsReset() throws {
+        let suite = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
+        #expect(AppSettings(defaults: suite).reminderListShow == .upcoming)
+        let category = UUID()
+        let settings = AppSettings(defaults: suite)
+        settings.reminderListShow = .done
+        settings.reminderCategoryFilter = category
+        let relaunched = AppSettings(defaults: suite)
+        #expect(relaunched.reminderListShow == .done)
+        #expect(relaunched.reminderCategoryFilter == category)
+        relaunched.reminderCategoryFilter = nil
+        #expect(AppSettings(defaults: suite).reminderCategoryFilter == nil)
     }
 
     @Test func quickTimersStartAsTheDefaultsAndKeepChanges() throws {

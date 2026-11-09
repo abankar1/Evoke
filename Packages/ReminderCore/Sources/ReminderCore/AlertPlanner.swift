@@ -215,8 +215,10 @@ private struct Plan {
         let state = states[OccurrenceKey(reminderID: reminder.id, occurrence: occurrence.local)]
         guard state?.doneAt == nil else { return }
 
+        // Put off before it was due: nothing from before the new time goes off.
+        let delayedTo = state?.snoozedUntil.flatMap { $0 > occurrence.date && occurrence.date >= earliest ? $0 : nil }
         func schedule(_ kind: PlannedAlert.Kind, _ index: Int, at date: Date, body: String, nagging: Bool) {
-            guard date >= earliest else { return }
+            guard date >= earliest, kind == .snooze || date >= delayedTo ?? date else { return }
             oneShots.append(alert(
                 for: reminder, kind: kind, index: index, occurrence: occurrence.local, delivery: delivery,
                 trigger: .once(date), nextFireDate: date, body: body, isNagging: nagging))
@@ -314,7 +316,9 @@ private struct Plan {
             latest = max(latest, expected)
         }
         for occurrence in recent where occurrence.date <= latest {
-            if states[OccurrenceKey(reminderID: reminder.id, occurrence: occurrence.local)]?.doneAt != nil {
+            // Done early, or put off: a repeating trigger would still go off at the usual time.
+            let state = states[OccurrenceKey(reminderID: reminder.id, occurrence: occurrence.local)]
+            if state?.doneAt != nil || state?.snoozedUntil != nil {
                 return nil
             }
         }

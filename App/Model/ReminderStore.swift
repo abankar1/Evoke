@@ -80,6 +80,12 @@ final class ReminderStore {
         return true
     }
 
+    /// Where putting a reminder off by `delay` takes it, or nil if it has no time to move.
+    func delayedDate(id: UUID, by delay: ReminderActions.Delay, now: Date = .now) -> Date? {
+        guard let reminder = reminder(id: id) else { return nil }
+        return ReminderActions.delayedDate(reminder, states: occurrenceStates(), by: delay, now: now, calendar: calendar)
+    }
+
     /// Takes a finished reminder back out of Done. Its history goes with it, so it picks up from the latest occurrence.
     func reopen(id: UUID) {
         guard var spec = reminder(id: id) else { return }
@@ -88,6 +94,14 @@ final class ReminderStore {
         deleteRecords(for: id)
         item(id: id)?.spec = spec
         commit()
+    }
+
+    /// Takes one finished occurrence of a repeating reminder back out of Done, keeping the rest of its history.
+    func reopen(id: UUID, occurrence: LocalDateTime) {
+        guard let reminder = reminder(id: id),
+              let change = ReminderActions.reopen(reminder, states: occurrenceStates(), occurrence: occurrence)
+        else { return }
+        apply(change)
     }
 
     /// Ticks an item in a reminder's checklist.

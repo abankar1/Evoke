@@ -77,12 +77,14 @@ enum NotificationBuilder {
         case snooze5 = "SNOOZE_5"
         case snooze15 = "SNOOZE_15"
         case snooze60 = "SNOOZE_60"
+        case snoozeDay = "SNOOZE_DAY"
 
         var snoozeMinutes: Int? {
             switch self {
             case .snooze5: 5
             case .snooze15: 15
             case .snooze60: 60
+            case .snoozeDay: 1_440
             case .done: nil
             }
         }
@@ -100,6 +102,7 @@ enum NotificationBuilder {
             snooze(.snooze5, title: "Snooze 5 min"),
             snooze(.snooze15, title: "Snooze 15 min"),
             snooze(.snooze60, title: "Snooze 1 hour"),
+            snooze(.snoozeDay, title: "Snooze 1 day"),
         ]
         let restart = UNNotificationAction(
             identifier: restartTimerAction, title: "Restart", options: [],

@@ -349,6 +349,13 @@ final class AlertCoordinator {
         return true
     }
 
+    /// Puts a reminder off by an hour or a day: on from now if it's due, or on from its time if it's still to come.
+    @discardableResult
+    func delay(_ reminderID: UUID, by delay: ReminderActions.Delay) async -> Bool {
+        guard let until = store.delayedDate(id: reminderID, by: delay, now: now()) else { return false }
+        return await snooze(reminderID, until: until)
+    }
+
     /// Snooze pressed on a ringing alarm. The ring stops even if it turns out there's nothing to snooze.
     func snoozeAlarm(_ alarmID: UUID, reference: AlertReference, minutes: Int) async {
         alarms.stop(alarmID)

@@ -176,6 +176,32 @@ struct ReminderStatusTests {
 }
 
 struct ReminderActionsTests {
+    @Test func puttingOffADueReminderCountsFromNow() {
+        let spec = reminder(start: local(2026, 6, 10, 9))
+        let now = at(2026, 6, 10, 12)
+        #expect(ReminderActions.delayedDate(spec, states: [], by: .hour, now: now, calendar: newYork) == at(2026, 6, 10, 13))
+        #expect(ReminderActions.delayedDate(spec, states: [], by: .day, now: now, calendar: newYork) == at(2026, 6, 11, 12))
+    }
+
+    @Test func puttingOffAnUpcomingReminderCountsFromItsTime() {
+        let spec = reminder(start: local(2026, 6, 10, 17))
+        let now = at(2026, 6, 10, 14)
+        #expect(ReminderActions.delayedDate(spec, states: [], by: .hour, now: now, calendar: newYork) == at(2026, 6, 10, 18))
+        #expect(ReminderActions.delayedDate(spec, states: [], by: .day, now: now, calendar: newYork) == at(2026, 6, 11, 17))
+    }
+
+    @Test func anUpcomingReminderPutOffShowsItsNewTime() throws {
+        let spec = reminder(start: local(2026, 6, 10, 17))
+        let now = at(2026, 6, 10, 14)
+        let change = try #require(ReminderActions.snooze(spec, states: [], until: at(2026, 6, 10, 18), now: now, calendar: newYork))
+        let status = ReminderTimeline.status(of: spec, states: change.states, now: now, calendar: newYork)
+        #expect(status.nextDate == at(2026, 6, 10, 18))
+        #expect(status.section == .today)
+        // Put off again, it moves on from the new time.
+        let again = ReminderActions.delayedDate(spec, states: change.states, by: .hour, now: now, calendar: newYork)
+        #expect(again == at(2026, 6, 10, 19))
+    }
+
     @Test func doneCompletesAOneOff() {
         let now = at(2026, 6, 10, 12)
         let change = ReminderActions.markDone(reminder(start: local(2026, 6, 10)), states: [], now: now, calendar: newYork)
@@ -266,6 +292,44 @@ struct ReminderListTests {
             states: [], now: now, calendar: newYork)
         #expect(groups[0].rows.map(\.reminder.title) == ["Old", "Recent"])
         #expect(groups[1].rows.map(\.reminder.title) == ["Near", "Far"])
+    }
+
+    @Test func eachFinishedOccurrenceOfARepeatingReminderIsInDone() {
+        let daily = reminder("Pills", start: local(2026, 6, 1), rule: .daily)
+        let states = [
+            OccurrenceState(reminderID: daily.id, occurrence: local(2026, 6, 8), doneAt: at(2026, 6, 8, 10)),
+            OccurrenceState(reminderID: daily.id, occurrence: local(2026, 6, 9), doneAt: at(2026, 6, 9, 10)),
+        ]
+        let now = at(2026, 6, 10, 12)
+        let done = ReminderList.groups(reminders: [daily], states: states, show: .done, now: now, calendar: newYork)
+        #expect(sections(done) == [.done])
+        #expect(done[0].rows.map(\.doneOccurrence) == [local(2026, 6, 9), local(2026, 6, 8)])
+        #expect(Set(done[0].rows.map(\.key)).count == 2)
+
+        let upcoming = ReminderList.groups(reminders: [daily], states: states, show: .upcoming, now: now, calendar: newYork)
+        #expect(sections(upcoming) == [.due])
+        let both = ReminderList.groups(reminders: [daily], states: states, show: .both, now: now, calendar: newYork)
+        #expect(sections(both) == [.due, .done])
+    }
+
+    @Test func aFinishedReminderIsOneRowInDone() {
+        var once = reminder("Once", start: local(2026, 6, 1))
+        once.isCompleted = true
+        once.completedAt = at(2026, 6, 1, 10)
+        let done = ReminderList.groups(reminders: [once], states: [], show: .done, now: at(2026, 6, 10), calendar: newYork)
+        #expect(done.flatMap(\.rows).map(\.doneAt) == [at(2026, 6, 1, 10)])
+        #expect(ReminderList.groups(reminders: [once], states: [], show: .upcoming, now: at(2026, 6, 10), calendar: newYork).isEmpty)
+    }
+
+    @Test func reopeningAnOccurrenceTakesItOutOfDone() throws {
+        var daily = reminder("Pills", start: local(2026, 6, 1), rule: RecurrenceRule(.days(interval: 1), end: .afterOccurrences(10)))
+        daily.isCompleted = true
+        daily.completedAt = at(2026, 6, 10, 10)
+        let last = OccurrenceState(reminderID: daily.id, occurrence: local(2026, 6, 10), doneAt: at(2026, 6, 10, 10))
+        let change = try #require(ReminderActions.reopen(daily, states: [last], occurrence: local(2026, 6, 10)))
+        #expect(change.states.first?.doneAt == nil)
+        #expect(!change.reminder.isCompleted)
+        #expect(ReminderActions.reopen(daily, states: [], occurrence: local(2026, 6, 10)) == nil)
     }
 
     @Test func doneIsNewestFirst() {

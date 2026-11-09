@@ -34,7 +34,10 @@ enum ReminderFormat {
         case .noDate:
             if let preview = NotesChecklist.preview(row.reminder.notes) { parts.append(preview) }
         case .done:
-            if let date = row.reminder.completedAt { parts.append("Done \(when(date, now: now))") }
+            if let date = row.doneAt { parts.append("Done \(when(date, now: now))") }
+            if let occurrence = row.doneOccurrence {
+                parts.append("Was due \(when(occurrence.date(in: Calendar.reminders()), now: now))")
+            }
         }
         if status.section != .done, case .time(let trigger) = row.reminder.trigger, trigger.recurrence != nil {
             parts.append(RuleDescriber.describe(trigger.recurrence, start: trigger.start))

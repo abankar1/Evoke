@@ -20,8 +20,11 @@ struct RemindersView: View {
     @Query(sort: \CategoryItem.sortOrder) private var categoryItems: [CategoryItem]
 
     @State private var search = ""
-    @State private var categoryFilter: UUID?
     @State private var editor: EditorRequest?
+    /// A due reminder tapped in the list, shown with its quick ways to put it off.
+    @State private var quickCard: AlertReference?
+    /// Edit chosen on the quick card, opened once the card has gone.
+    @State private var editAfterCard: ReminderSpec?
     @State private var isQuickAdding = false
 
     private let quickAddTip = QuickAddTip()
@@ -33,13 +36,10 @@ struct RemindersView: View {
             TimelineView(.everyMinute) { context in
                 content(now: context.date)
             }
-            .navigationTitle(categories.first { $0.id == categoryFilter }?.name ?? "Reminders")
+            .navigationTitle(categories.first { $0.id == categoryFilter }?.name ?? (settings.reminderListShow == .done ? "Done" : "Reminders"))
             .searchable(text: $search, prompt: "Search reminders")
             .toolbar {
-                // Filtering needs categories to choose between, and there are none until one is made in Settings.
-                if !categories.isEmpty || categoryFilter != nil {
-                    ToolbarItem(placement: .topBarLeading) { filterMenu }
-                }
+                ToolbarItem(placement: .topBarLeading) { filterMenu }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New Reminder", systemImage: "plus") {
                         editor = EditorRequest(spec: settings.newReminder(), isNew: true)
@@ -48,6 +48,12 @@ struct RemindersView: View {
             }
             .sheet(item: $editor) { request in
                 ReminderEditorView(spec: request.spec, isNew: request.isNew)
+            }
+            .sheet(item: $quickCard, onDismiss: openEditAfterCard) { reference in
+                AlertPopupView(reference: reference) {
+                    editAfterCard = store.reminder(id: reference.reminderID)
+                    quickCard = nil
+                }
             }
         }
     }
@@ -58,6 +64,7 @@ struct RemindersView: View {
         let calendar = store.calendar
         let groups = ReminderList.groups(
             reminders: items.map(\.spec), states: records.map(\.state), categoryID: categoryFilter, search: search,
+            show: settings.reminderListShow,
             now: now, calendar: calendar)
         return List {
             if coordinator.notificationAccess == .denied {
@@ -69,7 +76,7 @@ struct RemindersView: View {
             }
             ForEach(groups) { group in
                 Section(group.section.title) {
-                    ForEach(group.rows) { row in
+                    ForEach(group.rows, id: \.key) { row in
                         rowView(row, now: now)
                     }
                 }
@@ -127,6 +134,10 @@ struct RemindersView: View {
             ContentUnavailableView.search(text: search)
         } else if categoryFilter != nil {
             ContentUnavailableView("Nothing in This Category", systemImage: "tag")
+        } else if settings.reminderListShow == .done {
+            ContentUnavailableView(
+                "Nothing Done Yet", systemImage: "checkmark.circle",
+                description: Text("Reminders you mark done are kept here, and can be reopened."))
         } else {
             ContentUnavailableView(
                 "No Reminders Yet", systemImage: "bell",
@@ -134,16 +145,42 @@ struct RemindersView: View {
         }
     }
 
+    /// The saved category, unless it has since been deleted.
+    private var categoryFilter: UUID? {
+        settings.reminderCategoryFilter.flatMap { id in categories.contains { $0.id == id } ? id : nil }
+    }
+
+    private var isFiltered: Bool { settings.reminderListShow != .upcoming || categoryFilter != nil }
+
+    /// What's chosen here stays until it's changed or reset, across launches too.
     private var filterMenu: some View {
-        Menu {
-            Picker("Category", selection: $categoryFilter) {
-                Label("All Reminders", systemImage: "tray.full").tag(UUID?.none)
-                ForEach(categories) { category in
-                    Label(category.name, systemImage: category.symbolName).tag(UUID?.some(category.id))
+        @Bindable var settings = settings
+        return Menu {
+            Section("Show") {
+                Picker("Show", selection: $settings.reminderListShow) {
+                    Label("Upcoming", systemImage: "calendar").tag(ReminderList.Show.upcoming)
+                    Label("Done", systemImage: "checkmark.circle").tag(ReminderList.Show.done)
+                    Label("Both", systemImage: "tray.full").tag(ReminderList.Show.both)
+                }
+            }
+            if !categories.isEmpty {
+                Section("Category") {
+                    Picker("Category", selection: $settings.reminderCategoryFilter) {
+                        Label("All Categories", systemImage: "square.grid.2x2").tag(UUID?.none)
+                        ForEach(categories) { category in
+                            Label(category.name, systemImage: category.symbolName).tag(UUID?.some(category.id))
+                        }
+                    }
+                }
+            }
+            if isFiltered {
+                Button("Reset", systemImage: "arrow.counterclockwise") {
+                    settings.reminderListShow = .upcoming
+                    settings.reminderCategoryFilter = nil
                 }
             }
         } label: {
-            Label("Filter", systemImage: categoryFilter == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+            Label("Filter", systemImage: isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
         }
     }
 
@@ -155,7 +192,12 @@ struct RemindersView: View {
         )
         .contentShape(Rectangle())
         .onTapGesture {
-            editor = EditorRequest(spec: row.reminder, isNew: false)
+            // Something due most likely wants dealing with, so it gets Done and the quick ways to put it off.
+            if row.status.section == .due {
+                quickCard = AlertReference(reminderID: row.id, occurrence: nil)
+            } else {
+                editor = EditorRequest(spec: row.reminder, isNew: false)
+            }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button(isDone ? "Reopen" : "Done", systemImage: isDone ? "arrow.uturn.backward" : "checkmark") {
@@ -164,13 +206,28 @@ struct RemindersView: View {
             .tint(isDone ? .blue : .green)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                store.delete(id: row.id)
+            // A finished occurrence is part of a reminder that carries on, so deleting from it would take the lot.
+            if row.doneOccurrence == nil {
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    store.delete(id: row.id)
+                }
+            }
+            if canDelay(row) {
+                Button("+1 Day") { delay(row, by: .day) }
+                    .tint(.indigo)
+                    .accessibilityLabel("Put off 1 day")
+                Button("+1 Hour") { delay(row, by: .hour) }
+                    .tint(.orange)
+                    .accessibilityLabel("Put off 1 hour")
             }
         }
         .contextMenu {
             Button(isDone ? "Reopen" : "Done", systemImage: isDone ? "arrow.uturn.backward" : "checkmark") {
                 toggle(row)
+            }
+            if canDelay(row) {
+                Button("1 Hour Later", systemImage: "clock.arrow.circlepath") { delay(row, by: .hour) }
+                Button("1 Day Later", systemImage: "calendar.badge.clock") { delay(row, by: .day) }
             }
             if row.status.section == .due || row.status.snoozedUntil != nil {
                 Menu("Snooze", systemImage: "zzz") {
@@ -182,9 +239,11 @@ struct RemindersView: View {
                 }
             }
             ShareLink(item: shareItem(for: row.reminder), preview: SharePreview(row.reminder.title.isEmpty ? "Reminder" : row.reminder.title))
-            Divider()
-            Button("Delete", systemImage: "trash", role: .destructive) {
-                store.delete(id: row.id)
+            if row.doneOccurrence == nil {
+                Divider()
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    store.delete(id: row.id)
+                }
             }
         }
     }
@@ -193,8 +252,25 @@ struct RemindersView: View {
         ReminderShareItem(spec: reminder, categoryName: categories.first { $0.id == reminder.categoryID }?.name)
     }
 
+    private func canDelay(_ row: ReminderList.Row) -> Bool {
+        guard case .time = row.reminder.trigger else { return false }
+        return row.status.section != .done
+    }
+
+    private func delay(_ row: ReminderList.Row, by delay: ReminderActions.Delay) {
+        Task { await coordinator.delay(row.id, by: delay) }
+    }
+
+    private func openEditAfterCard() {
+        guard let spec = editAfterCard else { return }
+        editAfterCard = nil
+        editor = EditorRequest(spec: spec, isNew: false)
+    }
+
     private func toggle(_ row: ReminderList.Row) {
-        if row.status.section == .done {
+        if let occurrence = row.doneOccurrence {
+            store.reopen(id: row.id, occurrence: occurrence)
+        } else if row.status.section == .done {
             store.reopen(id: row.id)
         } else {
             Task { await coordinator.markDone(row.id) }

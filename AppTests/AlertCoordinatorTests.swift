@@ -212,6 +212,29 @@ struct AlertCoordinatorTests {
         #expect(center.requests.values.first?.content.categoryIdentifier == NotificationBuilder.placeChecklistCategory)
     }
 
+    @Test func puttingOffAnUpcomingReminderMovesItsNotification() async throws {
+        await started()
+        let spec = reminder(hoursFromNow: 2)
+        await save(spec)
+        #expect(await coordinator.delay(spec.id, by: .hour))
+        await coordinator.settle()
+        let dates = center.requests.values.compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }
+        #expect(dates == [now.addingTimeInterval(3 * 3_600)])
+    }
+
+    @Test func puttingOffADueReminderCountsFromNow() async throws {
+        await started()
+        let spec = reminder(hoursFromNow: -1)
+        await save(spec)
+        #expect(await coordinator.delay(spec.id, by: .day))
+        #expect(store.occurrenceStates().first?.snoozedUntil == calendar.date(byAdding: .day, value: 1, to: now))
+    }
+
+    @Test func notificationsOfferADayAsWell() throws {
+        let category = try #require(NotificationBuilder.categories().first { $0.identifier == NotificationBuilder.reminderCategory })
+        #expect(category.actions.map(\.title).contains("Snooze 1 day"))
+    }
+
     @Test func snoozingAPlaceLeavesItsNotificationAlone() async {
         await started()
         let place = LocationTrigger(latitude: 1, longitude: 2, radius: 100, placeName: "Home")

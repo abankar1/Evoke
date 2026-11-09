@@ -362,6 +362,23 @@ struct AlertPlannerTests {
         #expect(result.alerts.first.map(isRepeating) == true)
     }
 
+    @Test func anUpcomingReminderPutOffAlertsOnlyAtItsNewTime() {
+        let spec = reminder(start: today, preAlarms: [15])
+        let delayed = OccurrenceState(reminderID: spec.id, occurrence: today, snoozedUntil: at(2026, 10, 27, 10))
+        let result = plan([spec], states: [delayed])
+        #expect(result.alerts.map(\.trigger) == [.once(at(2026, 10, 27, 10))])
+        #expect(result.alerts.first?.kind == .snooze)
+    }
+
+    @Test func puttingOffOneDayOfADailyReminderLeavesTheOthersAlone() {
+        let daily = reminder(start: local(2026, 10, 20), rule: .daily)
+        let delayed = OccurrenceState(reminderID: daily.id, occurrence: today, snoozedUntil: at(2026, 10, 27, 10))
+        let result = plan([daily], states: [delayed])
+        #expect(!result.alerts.contains(where: isRepeating))
+        #expect(result.alerts.first?.trigger == .once(at(2026, 10, 27, 10)))
+        #expect(result.alerts.dropFirst().first?.trigger == .once(at(2026, 10, 28)))
+    }
+
     @Test func doneInAdvanceSkipsThatOccurrence() {
         let daily = reminder(start: local(2026, 10, 20), rule: .daily)
         let done = OccurrenceState(reminderID: daily.id, occurrence: today, doneAt: now)
