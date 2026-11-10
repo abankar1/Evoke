@@ -362,21 +362,37 @@ struct AlertPlannerTests {
         #expect(result.alerts.first.map(isRepeating) == true)
     }
 
-    @Test func anUpcomingReminderPutOffAlertsOnlyAtItsNewTime() {
+    @Test func aMovedReminderAlertsOnlyAtItsNewTimeWithItsPreAlarms() {
         let spec = reminder(start: today, preAlarms: [15])
-        let delayed = OccurrenceState(reminderID: spec.id, occurrence: today, snoozedUntil: at(2026, 10, 27, 10))
-        let result = plan([spec], states: [delayed])
-        #expect(result.alerts.map(\.trigger) == [.once(at(2026, 10, 27, 10))])
-        #expect(result.alerts.first?.kind == .snooze)
+        let later = OccurrenceState(reminderID: spec.id, occurrence: today, movedTo: at(2026, 10, 27, 10))
+        #expect(plan([spec], states: [later]).alerts.map(\.trigger) == [.once(at(2026, 10, 27, 9, 45)), .once(at(2026, 10, 27, 10))])
+        let earlier = OccurrenceState(reminderID: spec.id, occurrence: today, movedTo: at(2026, 10, 27, 8, 30))
+        #expect(plan([spec], states: [earlier]).alerts.map(\.trigger) == [.once(at(2026, 10, 27, 8, 15)), .once(at(2026, 10, 27, 8, 30))])
     }
 
-    @Test func puttingOffOneDayOfADailyReminderLeavesTheOthersAlone() {
+    @Test func movingOneDayOfADailyReminderLeavesTheOthersAlone() {
         let daily = reminder(start: local(2026, 10, 20), rule: .daily)
-        let delayed = OccurrenceState(reminderID: daily.id, occurrence: today, snoozedUntil: at(2026, 10, 27, 10))
-        let result = plan([daily], states: [delayed])
+        let moved = OccurrenceState(reminderID: daily.id, occurrence: today, movedTo: at(2026, 10, 27, 10))
+        let result = plan([daily], states: [moved])
         #expect(!result.alerts.contains(where: isRepeating))
         #expect(result.alerts.first?.trigger == .once(at(2026, 10, 27, 10)))
         #expect(result.alerts.dropFirst().first?.trigger == .once(at(2026, 10, 28)))
+    }
+
+    @Test func aMovedDailyReminderKeepsItsNewAlertOnceItsOldTimeHasGone() {
+        let daily = reminder(start: local(2026, 10, 20), rule: .daily)
+        let moved = OccurrenceState(reminderID: daily.id, occurrence: today, movedTo: at(2026, 10, 27, 10))
+        let result = plan([daily], states: [moved], at: at(2026, 10, 27, 9, 30))
+        #expect(result.alerts.first?.trigger == .once(at(2026, 10, 27, 10)))
+        #expect(!result.alerts.contains(where: isRepeating))
+    }
+
+    @Test func aMovedNagStartsAtItsNewTime() {
+        let spec = reminder(start: local(2026, 10, 26, 9), nag: Nag(intervalMinutes: 30, maxDurationMinutes: 60))
+        // Moved from yesterday to later today, after its old window had long gone.
+        let moved = OccurrenceState(reminderID: spec.id, occurrence: local(2026, 10, 26, 9), movedTo: at(2026, 10, 27, 10))
+        #expect(plan([spec], states: [moved]).alerts.map(\.trigger)
+            == [at(2026, 10, 27, 10), at(2026, 10, 27, 10, 30), at(2026, 10, 27, 11)].map { .once($0) })
     }
 
     @Test func doneInAdvanceSkipsThatOccurrence() {

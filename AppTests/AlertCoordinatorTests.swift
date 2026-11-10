@@ -212,22 +212,33 @@ struct AlertCoordinatorTests {
         #expect(center.requests.values.first?.content.categoryIdentifier == NotificationBuilder.placeChecklistCategory)
     }
 
-    @Test func puttingOffAnUpcomingReminderMovesItsNotification() async throws {
+    private func notificationDates() -> [Date] {
+        center.requests.values.compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }.sorted()
+    }
+
+    @Test func movingAnUpcomingReminderMovesItsNotificationEitherWay() async throws {
         await started()
         let spec = reminder(hoursFromNow: 2)
         await save(spec)
-        #expect(await coordinator.delay(spec.id, by: .hour))
+        #expect(await coordinator.shift(spec.id, by: .hourLater))
         await coordinator.settle()
-        let dates = center.requests.values.compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }
-        #expect(dates == [now.addingTimeInterval(3 * 3_600)])
+        #expect(notificationDates() == [now.addingTimeInterval(3 * 3_600)])
+        #expect(await coordinator.shift(spec.id, by: .hourEarlier))
+        #expect(await coordinator.shift(spec.id, by: .hourEarlier))
+        await coordinator.settle()
+        #expect(notificationDates() == [now.addingTimeInterval(3_600)])
+        #expect(!coordinator.canShift(spec.id, by: .dayEarlier))
     }
 
-    @Test func puttingOffADueReminderCountsFromNow() async throws {
+    @Test func movingADueReminderSnoozesItFromNow() async throws {
         await started()
         let spec = reminder(hoursFromNow: -1)
         await save(spec)
-        #expect(await coordinator.delay(spec.id, by: .day))
+        #expect(!coordinator.canShift(spec.id, by: .hourEarlier))
+        #expect(await coordinator.shift(spec.id, by: .dayLater))
         #expect(store.occurrenceStates().first?.snoozedUntil == calendar.date(byAdding: .day, value: 1, to: now))
+        #expect(await coordinator.shift(spec.id, by: .hourEarlier))
+        #expect(store.occurrenceStates().first?.snoozedUntil == calendar.date(byAdding: .day, value: 1, to: now)?.addingTimeInterval(-3_600))
     }
 
     @Test func notificationsOfferADayAsWell() throws {
@@ -608,12 +619,6 @@ struct AlertCoordinatorTests {
         #expect(store.occurrenceStates().first?.snoozedUntil == now.addingTimeInterval(900))
     }
 
-    @Test func thePopUpsTomorrowButtonGoesToTheMorningTime() async {
-        await started()
-        settings.morningHour = 7
-        #expect(coordinator.tomorrowMorning == LocalDateTime(year: 2030, month: 6, day: 11, hour: 7).date(in: calendar))
-    }
-
     @Test func tappingANotificationOpensThePopUp() async {
         await started()
         let reference = AlertReference(reminderID: UUID(), occurrence: nil)
@@ -983,6 +988,19 @@ struct AlarmSchedulingTests {
         app.isActive = true
         coordinator.requestReplan()
         await coordinator.settle()
+        #expect(coordinator.popup?.reminderID == spec.id)
+    }
+
+    @Test func movingARingingAlarmKeepsItsPopUpOpen() async throws {
+        var clock = now
+        let (coordinator, spec, id) = try await scheduledAlarm { clock }
+        clock = now.addingTimeInterval(3_605)
+        alarms.held[id]?.state = .ringing
+        coordinator.requestReplan()
+        await coordinator.settle()
+        #expect(await coordinator.shift(spec.id, by: .hourLater))
+        await coordinator.settle()
+        #expect(alarms.stopped.contains(id))
         #expect(coordinator.popup?.reminderID == spec.id)
     }
 

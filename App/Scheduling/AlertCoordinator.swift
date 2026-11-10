@@ -349,11 +349,20 @@ final class AlertCoordinator {
         return true
     }
 
-    /// Puts a reminder off by an hour or a day: on from now if it's due, or on from its time if it's still to come.
+    /// Moves a reminder an hour or a day either way: on from now if it has gone off, or from its time if it hasn't.
     @discardableResult
-    func delay(_ reminderID: UUID, by delay: ReminderActions.Delay) async -> Bool {
-        guard let until = store.delayedDate(id: reminderID, by: delay, now: now()) else { return false }
-        return await snooze(reminderID, until: until)
+    func shift(_ reminderID: UUID, by shift: ReminderActions.Shift) async -> Bool {
+        guard store.shift(id: reminderID, by: shift, now: now()) else { return false }
+        // Moved from its pop-up, which stays open: the alarm stopping isn't it being dealt with on iOS's screen.
+        ringingShown = ringingShown.filter { $0.value != reminderID }
+        stopRingingAlarms(for: reminderID)
+        await center.removeDelivered(reminderID: reminderID)
+        return true
+    }
+
+    /// Whether `shift` would do anything now, for greying out the buttons that wouldn't.
+    func canShift(_ reminderID: UUID, by shift: ReminderActions.Shift) -> Bool {
+        store.shiftChange(id: reminderID, by: shift, now: now()) != nil
     }
 
     /// Snooze pressed on a ringing alarm. The ring stops even if it turns out there's nothing to snooze.
@@ -407,12 +416,6 @@ final class AlertCoordinator {
         }
         let date = now().addingTimeInterval(TimeInterval(minutes * 60))
         await snooze(reference.reminderID, until: date, occurrence: reference.occurrence)
-    }
-
-    /// Where the pop-up's Tomorrow button snoozes to.
-    var tomorrowMorning: Date {
-        let tomorrow = LocalDate(now(), calendar: store.calendar).adding(days: 1)
-        return LocalDateTime(tomorrow, hour: settings.morningHour, minute: 0).date(in: store.calendar)
     }
 }
 

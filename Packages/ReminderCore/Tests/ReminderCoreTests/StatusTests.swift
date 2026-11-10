@@ -176,30 +176,96 @@ struct ReminderStatusTests {
 }
 
 struct ReminderActionsTests {
-    @Test func puttingOffADueReminderCountsFromNow() {
+    /// Where the reminder next goes off after `shift`, applied to `states`.
+    private func shifting(
+        _ spec: ReminderSpec, _ shift: ReminderActions.Shift, states: [OccurrenceState] = [], now: Date
+    ) -> (states: [OccurrenceState], next: Date?)? {
+        guard let change = ReminderActions.shifted(spec, states: states, by: shift, now: now, calendar: newYork) else { return nil }
+        let merged = states.filter { $0.occurrence != change.states[0].occurrence } + change.states
+        return (merged, ReminderTimeline.status(of: spec, states: merged, now: now, calendar: newYork).nextDate)
+    }
+
+    @Test func aDueReminderMovesOnFromNowAndCantGoBack() {
         let spec = reminder(start: local(2026, 6, 10, 9))
         let now = at(2026, 6, 10, 12)
-        #expect(ReminderActions.delayedDate(spec, states: [], by: .hour, now: now, calendar: newYork) == at(2026, 6, 10, 13))
-        #expect(ReminderActions.delayedDate(spec, states: [], by: .day, now: now, calendar: newYork) == at(2026, 6, 11, 12))
+        #expect(shifting(spec, .hourLater, now: now)?.next == at(2026, 6, 10, 13))
+        #expect(shifting(spec, .dayLater, now: now)?.next == at(2026, 6, 11, 12))
+        #expect(shifting(spec, .hourEarlier, now: now) == nil)
+        #expect(shifting(spec, .dayEarlier, now: now) == nil)
     }
 
-    @Test func puttingOffAnUpcomingReminderCountsFromItsTime() {
-        let spec = reminder(start: local(2026, 6, 10, 17))
-        let now = at(2026, 6, 10, 14)
-        #expect(ReminderActions.delayedDate(spec, states: [], by: .hour, now: now, calendar: newYork) == at(2026, 6, 10, 18))
-        #expect(ReminderActions.delayedDate(spec, states: [], by: .day, now: now, calendar: newYork) == at(2026, 6, 11, 17))
+    @Test func aSnoozedReminderMovesItsSnoozeEitherWay() throws {
+        let spec = reminder(start: local(2026, 6, 10, 9))
+        let now = at(2026, 6, 10, 12)
+        let later = try #require(shifting(spec, .dayLater, now: now))
+        let back = try #require(shifting(spec, .hourEarlier, states: later.states, now: now))
+        #expect(back.next == at(2026, 6, 11, 11))
+        #expect(back.states.first?.movedTo == nil)
     }
 
-    @Test func anUpcomingReminderPutOffShowsItsNewTime() throws {
+    @Test func anUpcomingReminderMovesEitherWayButNotIntoThePast() throws {
         let spec = reminder(start: local(2026, 6, 10, 17))
         let now = at(2026, 6, 10, 14)
-        let change = try #require(ReminderActions.snooze(spec, states: [], until: at(2026, 6, 10, 18), now: now, calendar: newYork))
-        let status = ReminderTimeline.status(of: spec, states: change.states, now: now, calendar: newYork)
-        #expect(status.nextDate == at(2026, 6, 10, 18))
-        #expect(status.section == .today)
-        // Put off again, it moves on from the new time.
-        let again = ReminderActions.delayedDate(spec, states: change.states, by: .hour, now: now, calendar: newYork)
-        #expect(again == at(2026, 6, 10, 19))
+        #expect(shifting(spec, .hourLater, now: now)?.next == at(2026, 6, 10, 18))
+        #expect(shifting(spec, .hourEarlier, now: now)?.next == at(2026, 6, 10, 16))
+        #expect(shifting(spec, .dayLater, now: now)?.next == at(2026, 6, 11, 17))
+        #expect(shifting(spec, .dayEarlier, now: now) == nil)
+        // Moved, then moved back, it's simply where it was.
+        let later = try #require(shifting(spec, .hourLater, now: now))
+        let back = try #require(shifting(spec, .hourEarlier, states: later.states, now: now))
+        #expect(back.next == at(2026, 6, 10, 17))
+        #expect(back.states.first?.movedTo == nil)
+    }
+
+    @Test func takingASnoozeBackPastNowMakesItDueAgain() throws {
+        let spec = reminder(start: local(2026, 6, 10, 9))
+        let now = at(2026, 6, 10, 12)
+        let snoozed = try #require(shifting(spec, .hourLater, now: now))
+        let back = try #require(shifting(spec, .hourEarlier, states: snoozed.states, now: now.addingTimeInterval(5)))
+        let status = ReminderTimeline.status(of: spec, states: back.states, now: now.addingTimeInterval(5), calendar: newYork)
+        #expect(status.section == .due)
+        #expect(shifting(spec, .hourEarlier, states: back.states, now: now.addingTimeInterval(5)) == nil)
+    }
+
+    @Test func aRepeatingReminderCantMoveOntoItsNextOccurrence() throws {
+        let daily = reminder(start: local(2026, 6, 1, 17), rule: .daily)
+        let upcoming = at(2026, 6, 10, 14)
+        let yesterday = [OccurrenceState(reminderID: daily.id, occurrence: local(2026, 6, 9, 17), doneAt: at(2026, 6, 9, 17))]
+        #expect(shifting(daily, .dayLater, states: yesterday, now: upcoming) == nil)
+        #expect(shifting(daily, .hourLater, states: yesterday, now: upcoming)?.next == at(2026, 6, 10, 18))
+        let due = at(2026, 6, 10, 18)
+        #expect(shifting(daily, .dayLater, now: due) == nil)
+        #expect(shifting(daily, .hourLater, now: due)?.next == at(2026, 6, 10, 19))
+    }
+
+    @Test func aDueReminderMovedEarlierShowsItsNewTime() throws {
+        let spec = reminder(start: local(2026, 6, 10, 17))
+        let moved = try #require(shifting(spec, .hourEarlier, now: at(2026, 6, 10, 14)))
+        let status = ReminderTimeline.status(of: spec, states: moved.states, now: at(2026, 6, 10, 16, 5), calendar: newYork)
+        #expect(status.occurrence?.date == at(2026, 6, 10, 16))
+    }
+
+    @Test func aReminderMovedEarlierIsDueOnceThatTimeComes() throws {
+        let spec = reminder(start: local(2026, 6, 10, 17))
+        let moved = try #require(shifting(spec, .hourEarlier, now: at(2026, 6, 10, 14)))
+        let status = ReminderTimeline.status(of: spec, states: moved.states, now: at(2026, 6, 10, 16, 30), calendar: newYork)
+        #expect(status.section == .due)
+        #expect(status.occurrence?.local == local(2026, 6, 10, 17))
+    }
+
+    @Test func aReminderMovedLaterIsntDueAtItsOldTime() throws {
+        let spec = reminder(start: local(2026, 6, 10, 17))
+        let moved = try #require(shifting(spec, .dayLater, now: at(2026, 6, 10, 14)))
+        let status = ReminderTimeline.status(of: spec, states: moved.states, now: at(2026, 6, 10, 18), calendar: newYork)
+        #expect(status.section == .upcoming)
+        #expect(status.nextDate == at(2026, 6, 11, 17))
+    }
+
+    @Test func doneAfterAMoveFinishesTheMovedOccurrence() throws {
+        let spec = reminder(start: local(2026, 6, 10, 17))
+        let moved = try #require(shifting(spec, .hourEarlier, now: at(2026, 6, 10, 14)))
+        let change = ReminderActions.markDone(spec, states: moved.states, now: at(2026, 6, 10, 16, 30), calendar: newYork)
+        #expect(change.reminder.isCompleted)
     }
 
     @Test func doneCompletesAOneOff() {

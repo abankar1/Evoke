@@ -73,29 +73,17 @@ struct ReminderEditorView: View {
         return true
     }
 
-    /// Puts it off without touching its set time, and closes the editor. Anything changed here isn't saved.
+    /// Moves it without touching its set time, and closes the editor. Anything changed here isn't saved.
     private var delaySection: some View {
         Section {
-            HStack(spacing: 12) {
-                delayButton("+1 Hour", by: .hour, accessibilityLabel: "Put off 1 hour")
-                delayButton("+1 Day", by: .day, accessibilityLabel: "Put off 1 day")
+            ShiftButtons(reminderID: spec.id) { shift in
+                let id = spec.id
+                Task { await coordinator.shift(id, by: shift) }
+                dismiss()
             }
         } header: {
-            Text("Put Off")
+            Text("Move")
         }
-    }
-
-    private func delayButton(_ title: String, by delay: ReminderActions.Delay, accessibilityLabel: String) -> some View {
-        Button {
-            let id = spec.id
-            Task { await coordinator.delay(id, by: delay) }
-            dismiss()
-        } label: {
-            Text(title)
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .accessibilityLabel(accessibilityLabel)
     }
 
     private var titleSection: some View {

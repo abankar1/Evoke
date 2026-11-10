@@ -47,7 +47,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Quick Times")
                 } footer: {
-                    Text("Used by “This evening” and “Tomorrow” when adding or snoozing a reminder.")
+                    Text("Used by “This evening” and “Tomorrow” when adding a reminder.")
                 }
                 Section("About") {
                     NavigationLink("Help") {

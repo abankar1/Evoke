@@ -212,22 +212,27 @@ struct RemindersView: View {
                     store.delete(id: row.id)
                 }
             }
-            if canDelay(row) {
-                Button("+1 Day") { delay(row, by: .day) }
+            // Only the ways it can go: a daily reminder has no room for a day later, for one.
+            if canShift(row, by: .dayLater) {
+                Button("+1 Day") { shift(row, by: .dayLater) }
                     .tint(.indigo)
-                    .accessibilityLabel("Put off 1 day")
-                Button("+1 Hour") { delay(row, by: .hour) }
+                    .accessibilityLabel("1 day later")
+            }
+            if canShift(row, by: .hourLater) {
+                Button("+1 Hour") { shift(row, by: .hourLater) }
                     .tint(.orange)
-                    .accessibilityLabel("Put off 1 hour")
+                    .accessibilityLabel("1 hour later")
             }
         }
         .contextMenu {
             Button(isDone ? "Reopen" : "Done", systemImage: isDone ? "arrow.uturn.backward" : "checkmark") {
                 toggle(row)
             }
-            if canDelay(row) {
-                Button("1 Hour Later", systemImage: "clock.arrow.circlepath") { delay(row, by: .hour) }
-                Button("1 Day Later", systemImage: "calendar.badge.clock") { delay(row, by: .day) }
+            if canShift(row, by: .hourLater) {
+                Button("1 Hour Later", systemImage: "clock.arrow.circlepath") { shift(row, by: .hourLater) }
+            }
+            if canShift(row, by: .dayLater) {
+                Button("1 Day Later", systemImage: "calendar.badge.clock") { shift(row, by: .dayLater) }
             }
             if row.status.section == .due || row.status.snoozedUntil != nil {
                 Menu("Snooze", systemImage: "zzz") {
@@ -252,13 +257,12 @@ struct RemindersView: View {
         ReminderShareItem(spec: reminder, categoryName: categories.first { $0.id == reminder.categoryID }?.name)
     }
 
-    private func canDelay(_ row: ReminderList.Row) -> Bool {
-        guard case .time = row.reminder.trigger else { return false }
-        return row.status.section != .done
+    private func canShift(_ row: ReminderList.Row, by shift: ReminderActions.Shift) -> Bool {
+        row.status.section != .done && coordinator.canShift(row.id, by: shift)
     }
 
-    private func delay(_ row: ReminderList.Row, by delay: ReminderActions.Delay) {
-        Task { await coordinator.delay(row.id, by: delay) }
+    private func shift(_ row: ReminderList.Row, by shift: ReminderActions.Shift) {
+        Task { await coordinator.shift(row.id, by: shift) }
     }
 
     private func openEditAfterCard() {
@@ -269,10 +273,13 @@ struct RemindersView: View {
 
     private func toggle(_ row: ReminderList.Row) {
         if let occurrence = row.doneOccurrence {
+            Haptics.reopened()
             store.reopen(id: row.id, occurrence: occurrence)
         } else if row.status.section == .done {
+            Haptics.reopened()
             store.reopen(id: row.id)
         } else {
+            Haptics.done()
             Task { await coordinator.markDone(row.id) }
         }
     }

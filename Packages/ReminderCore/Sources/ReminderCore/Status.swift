@@ -50,10 +50,10 @@ public enum ReminderTimeline {
         let byOccurrence = Dictionary(states.map { ($0.occurrence, $0) }, uniquingKeysWith: { _, last in last })
         func isDone(_ occurrence: Occurrence) -> Bool { byOccurrence[occurrence.local]?.doneAt != nil }
         func isSnoozed(_ occurrence: Occurrence) -> Bool { (byOccurrence[occurrence.local]?.snoozedUntil ?? now) > now }
-        /// Put off before it was due, so it comes back at the later time instead.
-        func isDelayed(_ occurrence: Occurrence) -> Bool {
-            (byOccurrence[occurrence.local]?.snoozedUntil).map { $0 > occurrence.date } ?? false
-        }
+        /// When it goes off: where it was moved to, if it was.
+        func effective(_ occurrence: Occurrence) -> Date { byOccurrence[occurrence.local]?.movedTo ?? occurrence.date }
+        let moved = states.filter { $0.doneAt == nil && $0.movedTo != nil }
+            .map { Occurrence(index: -1, local: $0.occurrence, date: $0.occurrence.date(in: pinned)) }
         func section(for date: Date) -> ReminderStatus.Section {
             LocalDate(date, calendar: calendar) == LocalDate(now, calendar: calendar) ? .today : .upcoming
         }
@@ -62,25 +62,35 @@ public enum ReminderTimeline {
         let ahead = RecurrenceEngine.occurrences(
             start: trigger.start, rule: trigger.recurrence, calendar: pinned, from: now, through: .distantFuture,
             limit: states.count + 2)
-        let next = ahead.first { $0.date > now && !isDone($0) && !isDelayed($0) }
+        // A moved occurrence can come before ones that are still where they were, or after them.
+        var coming = ahead.filter { !isDone($0) && effective($0) > now }
+        for occurrence in moved where effective(occurrence) > now && !coming.contains(where: { $0.local == occurrence.local }) {
+            coming.append(occurrence)
+        }
+        let next = coming.min { effective($0) < effective($1) }
 
         let latest = RecurrenceEngine.latest(
             start: trigger.start, rule: trigger.recurrence, calendar: pinned, onOrBefore: now)
-        if let latest, !isDone(latest), !isSnoozed(latest) {
-            return ReminderStatus(section: .due, occurrence: latest, nextDate: next?.date)
+        // The latest to have gone off, counting ones moved into the past and not ones moved past now.
+        var gone = moved.filter { effective($0) <= now }
+        if let latest, !gone.contains(where: { $0.local == latest.local }), effective(latest) <= now { gone.append(latest) }
+        if let due = gone.filter({ !isDone($0) && !isSnoozed($0) }).max(by: { effective($0) < effective($1) }) {
+            // Its date is when it really went off, which is what the list shows.
+            let wentOff = Occurrence(index: due.index, local: due.local, date: effective(due))
+            return ReminderStatus(section: .due, occurrence: wentOff, nextDate: next.map(effective))
         }
 
         // Nothing needs attention yet, so it's whichever comes back first.
         let snooze = states
             .filter { $0.doneAt == nil && ($0.snoozedUntil ?? now) > now }
             .min { ($0.snoozedUntil ?? now) < ($1.snoozedUntil ?? now) }
-        if let snooze, let until = snooze.snoozedUntil, until <= next?.date ?? .distantFuture {
+        if let snooze, let until = snooze.snoozedUntil, until <= next.map(effective) ?? .distantFuture {
             let occurrence = Occurrence(index: -1, local: snooze.occurrence, date: snooze.occurrence.date(in: pinned))
             return ReminderStatus(section: section(for: until), occurrence: occurrence, nextDate: until, snoozedUntil: until)
         }
         if let next {
-            return ReminderStatus(
-                section: section(for: next.date), occurrence: next, nextDate: next.date, snoozedUntil: snooze?.snoozedUntil)
+            let date = effective(next)
+            return ReminderStatus(section: section(for: date), occurrence: next, nextDate: date, snoozedUntil: snooze?.snoozedUntil)
         }
         return ReminderStatus(section: .done)
     }
@@ -118,7 +128,7 @@ public enum ReminderActions {
             return ReminderChange(reminder: updated)
         }
 
-        var changed = mine.filter { $0.occurrence < target && $0.doneAt == nil && $0.snoozedUntil != nil }
+        var changed = mine.filter { $0.occurrence < target && $0.doneAt == nil && ($0.snoozedUntil != nil || $0.movedTo != nil) }
         changed.append(mine.first { $0.occurrence == target } ?? OccurrenceState(reminderID: reminder.id, occurrence: target))
         for index in changed.indices {
             changed[index].doneAt = now
@@ -162,28 +172,60 @@ public enum ReminderActions {
         return ReminderChange(reminder: reminder, states: [state])
     }
 
-    public enum Delay: Sendable {
-        case hour, day
+    /// One of the quick ways to move a reminder: an hour or a day, either way.
+    public enum Shift: CaseIterable, Hashable, Sendable {
+        case hourEarlier, hourLater, dayEarlier, dayLater
     }
 
-    /// Where putting `reminder` off by `delay` takes it: on from now if it's due, or on from when it was going to go
-    /// off. Nil for a reminder with no time to move.
-    public static func delayedDate(
-        _ reminder: ReminderSpec, states: [OccurrenceState], by delay: Delay, now: Date, calendar: Calendar
-    ) -> Date? {
-        guard case .time = reminder.trigger, !reminder.isCompleted else { return nil }
+    /// Moves a reminder by `shift`, or nil if it can't go that way. One that has gone off is snoozed from now, one
+    /// already snoozed has its snooze moved, and one still to come is moved itself. Nothing moves into the past,
+    /// except that taking a snooze back that far just makes the reminder due again, which undoes it. A repeating
+    /// reminder never moves onto or past its next occurrence, which would leave two of it at once.
+    public static func shifted(
+        _ reminder: ReminderSpec, states: [OccurrenceState], by shift: Shift, now: Date, calendar: Calendar
+    ) -> ReminderChange? {
+        guard case .time(let trigger) = reminder.trigger, !reminder.isCompleted else { return nil }
         let mine = states.filter { $0.reminderID == reminder.id }
         let status = ReminderTimeline.status(of: reminder, states: mine, now: now, calendar: calendar)
-        let base: Date
+        guard let occurrence = status.occurrence else { return nil }
+        func apply(to date: Date) -> Date {
+            switch shift {
+            case .hourEarlier: date.addingTimeInterval(-3_600)
+            case .hourLater: date.addingTimeInterval(3_600)
+            case .dayEarlier: calendar.date(byAdding: .day, value: -1, to: date) ?? date.addingTimeInterval(-86_400)
+            case .dayLater: calendar.date(byAdding: .day, value: 1, to: date) ?? date.addingTimeInterval(86_400)
+            }
+        }
+        let pinned = trigger.resolvedCalendar(calendar)
+        let original = occurrence.local.date(in: pinned)
+        let following = trigger.recurrence == nil ? nil : RecurrenceEngine.occurrences(
+            start: trigger.start, rule: trigger.recurrence, calendar: pinned,
+            from: original.addingTimeInterval(1), through: .distantFuture, limit: 2
+        ).first { $0.date > original }?.date
+        func fits(_ date: Date) -> Bool { date < following ?? .distantFuture }
+        var state = mine.first { $0.occurrence == occurrence.local }
+            ?? OccurrenceState(reminderID: reminder.id, occurrence: occurrence.local)
         switch status.section {
-        case .due: base = now
-        case .today, .upcoming: base = max(status.nextDate ?? now, now)
-        default: return nil
+        case .due:
+            let target = apply(to: now)
+            guard target > now, fits(target) else { return nil }
+            state.snoozedUntil = target
+            state.snoozeCount += 1
+        case .today, .upcoming:
+            guard let current = status.nextDate else { return nil }
+            let target = apply(to: current)
+            guard fits(target) else { return nil }
+            if status.snoozedUntil == current {
+                state.snoozedUntil = target > now ? target : nil
+            } else {
+                guard target > now else { return nil }
+                // Back where it started is simply not moved.
+                state.movedTo = target == original ? nil : target
+            }
+        default:
+            return nil
         }
-        return switch delay {
-        case .hour: base.addingTimeInterval(3_600)
-        case .day: calendar.date(byAdding: .day, value: 1, to: base) ?? base.addingTimeInterval(86_400)
-        }
+        return ReminderChange(reminder: reminder, states: [state])
     }
 }
 

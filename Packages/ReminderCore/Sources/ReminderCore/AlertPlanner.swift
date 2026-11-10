@@ -196,10 +196,12 @@ private struct Plan {
                 nextOccurrence: index + 1 < occurrences.count ? occurrences[index + 1].date : nil, calendar: calendar)
         }
 
-        // A snooze can outlive its occurrence.
+        // A snooze, or a move to later, can outlive its occurrence.
         let known = Set(occurrences.map(\.local))
         for state in statesByReminder[reminder.id] ?? [] where state.doneAt == nil && !known.contains(state.occurrence) {
-            guard let until = state.snoozedUntil, until >= earliest else { continue }
+            // A moved one's nags and DayMinder slots carry on after its new time, just as they would after the old.
+            let lingering = state.movedTo?.addingTimeInterval(TimeInterval(windowMinutes * 60))
+            guard let until = [state.snoozedUntil, lingering].compactMap(\.self).max(), until >= earliest else { continue }
             addOccurrence(
                 Occurrence(index: -1, local: state.occurrence, date: state.occurrence.date(in: calendar)),
                 of: reminder, trigger: trigger, nag: nag, slots: slots, isNagging: isNagging,
@@ -215,10 +217,11 @@ private struct Plan {
         let state = states[OccurrenceKey(reminderID: reminder.id, occurrence: occurrence.local)]
         guard state?.doneAt == nil else { return }
 
-        // Put off before it was due: nothing from before the new time goes off.
-        let delayedTo = state?.snoozedUntil.flatMap { $0 > occurrence.date && occurrence.date >= earliest ? $0 : nil }
+        // Moved before it went off: it all happens at the new time instead, as if it had been set for then.
+        let when = state?.movedTo ?? occurrence.date
+        let whenLocal = state?.movedTo.map { LocalDateTime($0, calendar: calendar) } ?? occurrence.local
         func schedule(_ kind: PlannedAlert.Kind, _ index: Int, at date: Date, body: String, nagging: Bool) {
-            guard date >= earliest, kind == .snooze || date >= delayedTo ?? date else { return }
+            guard date >= earliest else { return }
             oneShots.append(alert(
                 for: reminder, kind: kind, index: index, occurrence: occurrence.local, delivery: delivery,
                 trigger: .once(date), nextFireDate: date, body: body, isNagging: nagging))
@@ -227,7 +230,7 @@ private struct Plan {
         if !coveredByPatterns {
             for (index, offset) in slots.enumerated() {
                 // DayMinder slots follow the clock, so "every 45 minutes" stays on the same times through DST.
-                let date = offset == 0 ? occurrence.date : occurrence.local.adding(minutes: offset).date(in: calendar)
+                let date = offset == 0 ? when : whenLocal.adding(minutes: offset).date(in: calendar)
                 schedule(
                     index == 0 ? .main : .dayMinder, index, at: date,
                     body: Self.slotBody(reminder, slot: index, of: slots.count), nagging: isNagging)
@@ -236,7 +239,7 @@ private struct Plan {
 
         for (index, minutes) in trigger.preAlarmMinutes.filter({ $0 > 0 }).sorted(by: >).enumerated() {
             schedule(
-                .preAlarm, index, at: occurrence.date.addingTimeInterval(-TimeInterval(minutes * 60)),
+                .preAlarm, index, at: when.addingTimeInterval(-TimeInterval(minutes * 60)),
                 body: "Coming up in \(RuleDescriber.duration(minutes: minutes))", nagging: false)
         }
 
@@ -253,9 +256,9 @@ private struct Plan {
         let spacing = TimeInterval(minutes * 60)
         // Snoozing moves the nags, but never past the window that started when the reminder fired. The next
         // occurrence takes over from them, so a frequent reminder doesn't alert twice at once.
-        var windowEnd = occurrence.date.addingTimeInterval(TimeInterval(max(nag.maxDurationMinutes, minutes) * 60))
+        var windowEnd = when.addingTimeInterval(TimeInterval(max(nag.maxDurationMinutes, minutes) * 60))
         if let nextOccurrence { windowEnd = min(windowEnd, nextOccurrence.addingTimeInterval(-1)) }
-        let base = max(snoozedUntil ?? occurrence.date, occurrence.date)
+        let base = max(snoozedUntil ?? when, when)
         let total = Int(windowEnd.timeIntervalSince(base) / spacing)
         // Counted from now rather than from the start, so each replan picks up where the last one ran out.
         let next = max(1, Int((earliest.timeIntervalSince(base) / spacing).rounded(.up)))
@@ -276,6 +279,12 @@ private struct Plan {
         delivery: PlannedAlert.Delivery, calendar: Calendar
     ) -> [RepeatPattern]? {
         guard trigger.timeZoneID == nil, let rule = trigger.recurrence, rule.end == .never else { return nil }
+        // A moved occurrence needs alerts of its own, which a repeating trigger can't give it, until well after its
+        // new time has gone by.
+        let movedLately = (statesByReminder[reminder.id] ?? []).contains {
+            $0.doneAt == nil && ($0.movedTo.map { $0.addingTimeInterval(86_400) >= input.now } ?? false)
+        }
+        if movedLately { return nil }
         let start = trigger.start
 
         var patterns: [RepeatPattern] = []
@@ -316,9 +325,9 @@ private struct Plan {
             latest = max(latest, expected)
         }
         for occurrence in recent where occurrence.date <= latest {
-            // Done early, or put off: a repeating trigger would still go off at the usual time.
+            // Done early, snoozed or moved: a repeating trigger would still go off at the usual time.
             let state = states[OccurrenceKey(reminderID: reminder.id, occurrence: occurrence.local)]
-            if state?.doneAt != nil || state?.snoozedUntil != nil {
+            if state?.doneAt != nil || state?.snoozedUntil != nil || state?.movedTo != nil {
                 return nil
             }
         }

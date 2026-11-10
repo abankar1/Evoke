@@ -158,16 +158,20 @@ public struct OccurrenceState: Hashable, Codable, Sendable {
     public var doneAt: Date?
     public var snoozedUntil: Date?
     public var snoozeCount: Int
+    /// Moved earlier or later before it went off. It goes off then instead, with everything that comes with it.
+    /// Missing from data saved before moving existed, which reads as not moved.
+    public var movedTo: Date?
 
     public init(
         reminderID: UUID, occurrence: LocalDateTime, doneAt: Date? = nil,
-        snoozedUntil: Date? = nil, snoozeCount: Int = 0
+        snoozedUntil: Date? = nil, snoozeCount: Int = 0, movedTo: Date? = nil
     ) {
         self.reminderID = reminderID
         self.occurrence = occurrence
         self.doneAt = doneAt
         self.snoozedUntil = snoozedUntil
         self.snoozeCount = snoozeCount
+        self.movedTo = movedTo
     }
 }
 

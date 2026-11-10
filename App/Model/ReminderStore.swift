@@ -80,10 +80,18 @@ final class ReminderStore {
         return true
     }
 
-    /// Where putting a reminder off by `delay` takes it, or nil if it has no time to move.
-    func delayedDate(id: UUID, by delay: ReminderActions.Delay, now: Date = .now) -> Date? {
+    /// What moving a reminder by `shift` would change, or nil if it can't move that way.
+    func shiftChange(id: UUID, by shift: ReminderActions.Shift, now: Date = .now) -> ReminderChange? {
         guard let reminder = reminder(id: id) else { return nil }
-        return ReminderActions.delayedDate(reminder, states: occurrenceStates(), by: delay, now: now, calendar: calendar)
+        return ReminderActions.shifted(reminder, states: occurrenceStates(), by: shift, now: now, calendar: calendar)
+    }
+
+    /// False if it couldn't move that way, such as into the past.
+    @discardableResult
+    func shift(id: UUID, by shift: ReminderActions.Shift, now: Date = .now) -> Bool {
+        guard let change = shiftChange(id: id, by: shift, now: now) else { return false }
+        apply(change)
+        return true
     }
 
     /// Takes a finished reminder back out of Done. Its history goes with it, so it picks up from the latest occurrence.
