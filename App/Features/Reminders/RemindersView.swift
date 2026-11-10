@@ -36,10 +36,9 @@ struct RemindersView: View {
             TimelineView(.everyMinute) { context in
                 content(now: context.date)
             }
-            .navigationTitle(categories.first { $0.id == categoryFilter }?.name ?? (settings.reminderListShow == .done ? "Done" : "Reminders"))
+            .navigationTitle("Reminders")
             .searchable(text: $search, prompt: "Search reminders")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { filterMenu }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New Reminder", systemImage: "plus") {
                         editor = EditorRequest(spec: settings.newReminder(), isNew: true)
@@ -63,8 +62,7 @@ struct RemindersView: View {
     private func content(now: Date) -> some View {
         let calendar = store.calendar
         let groups = ReminderList.groups(
-            reminders: items.map(\.spec), states: records.map(\.state), categoryID: categoryFilter, search: search,
-            show: settings.reminderListShow,
+            reminders: items.map(\.spec), states: records.map(\.state), search: search,
             now: now, calendar: calendar)
         return List {
             if coordinator.notificationAccess == .denied {
@@ -102,7 +100,6 @@ struct RemindersView: View {
                     },
                     onPick: { title in
                         var spec = settings.newReminder(title: title)
-                        spec.categoryID = categoryFilter
                         editor = EditorRequest(spec: spec, isNew: true)
                     })
             }
@@ -132,55 +129,10 @@ struct RemindersView: View {
     @ViewBuilder private var emptyState: some View {
         if !search.isEmpty {
             ContentUnavailableView.search(text: search)
-        } else if categoryFilter != nil {
-            ContentUnavailableView("Nothing in This Category", systemImage: "tag")
-        } else if settings.reminderListShow == .done {
-            ContentUnavailableView(
-                "Nothing Done Yet", systemImage: "checkmark.circle",
-                description: Text("Reminders you mark done are kept here, and can be reopened."))
         } else {
             ContentUnavailableView(
                 "No Reminders Yet", systemImage: "bell",
                 description: Text("Type one below, or tap + for more options."))
-        }
-    }
-
-    /// The saved category, unless it has since been deleted.
-    private var categoryFilter: UUID? {
-        settings.reminderCategoryFilter.flatMap { id in categories.contains { $0.id == id } ? id : nil }
-    }
-
-    private var isFiltered: Bool { settings.reminderListShow != .upcoming || categoryFilter != nil }
-
-    /// What's chosen here stays until it's changed or reset, across launches too.
-    private var filterMenu: some View {
-        @Bindable var settings = settings
-        return Menu {
-            Section("Show") {
-                Picker("Show", selection: $settings.reminderListShow) {
-                    Label("Upcoming", systemImage: "calendar").tag(ReminderList.Show.upcoming)
-                    Label("Done", systemImage: "checkmark.circle").tag(ReminderList.Show.done)
-                    Label("Both", systemImage: "tray.full").tag(ReminderList.Show.both)
-                }
-            }
-            if !categories.isEmpty {
-                Section("Category") {
-                    Picker("Category", selection: $settings.reminderCategoryFilter) {
-                        Label("All Categories", systemImage: "square.grid.2x2").tag(UUID?.none)
-                        ForEach(categories) { category in
-                            Label(category.name, systemImage: category.symbolName).tag(UUID?.some(category.id))
-                        }
-                    }
-                }
-            }
-            if isFiltered {
-                Button("Reset", systemImage: "arrow.counterclockwise") {
-                    settings.reminderListShow = .upcoming
-                    settings.reminderCategoryFilter = nil
-                }
-            }
-        } label: {
-            Label("Filter", systemImage: isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
         }
     }
 

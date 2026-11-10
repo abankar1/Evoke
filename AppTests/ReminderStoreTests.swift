@@ -303,20 +303,6 @@ struct AppSettingsTests {
         #expect(AppSettings(defaults: suite).morningHour == 7)
     }
 
-    @Test func theRemindersFilterStaysUntilItsReset() throws {
-        let suite = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
-        #expect(AppSettings(defaults: suite).reminderListShow == .upcoming)
-        let category = UUID()
-        let settings = AppSettings(defaults: suite)
-        settings.reminderListShow = .done
-        settings.reminderCategoryFilter = category
-        let relaunched = AppSettings(defaults: suite)
-        #expect(relaunched.reminderListShow == .done)
-        #expect(relaunched.reminderCategoryFilter == category)
-        relaunched.reminderCategoryFilter = nil
-        #expect(AppSettings(defaults: suite).reminderCategoryFilter == nil)
-    }
-
     @Test func quickTimersStartAsTheDefaultsAndKeepChanges() throws {
         let suite = try #require(UserDefaults(suiteName: "test.\(UUID().uuidString)"))
         let settings = AppSettings(defaults: suite)

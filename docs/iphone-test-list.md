@@ -89,7 +89,6 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | If you have an Apple Watch, let a reminder go off. | The notification and its buttons appear on the Watch. |
 | Turn on VoiceOver and go through the main screens. | Everything is read out sensibly and can be used. |
 | Turn on Dark Mode and tap **Quick reminder** with a few reminders in the list. | The panel above the keyboard is dark too, and nothing shows through the time buttons. |
-| Look at the top left of Reminders and Timers, then add a category in Settings. | There's no filter button until the category exists. Then it filters by category. |
 
 ## 6. AlarmKit Lab
 

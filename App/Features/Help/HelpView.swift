@@ -84,7 +84,7 @@ struct HelpArticle: Identifiable {
             ("On the Lock Screen", "Running timers appear on the Lock Screen and in the Dynamic Island, with buttons to pause and stop them. When one runs out, it says how long it ran."),
         ]),
         HelpArticle(title: "Staying Organized", symbolName: "tag", sections: [
-            ("Categories", "Make categories in Settings, each with a color and symbol, then use the filter button to see one at a time."),
+            ("Categories", "Make categories in Settings, each with a color and symbol. A reminder's circle takes its category's color, and the filter button on Timers shows one category at a time."),
             ("Searching", "Pull down in the reminders list to search titles and notes."),
             ("Up Next widget", "Add the Up Next widget to your Home Screen or Lock Screen to see what's coming."),
         ]),

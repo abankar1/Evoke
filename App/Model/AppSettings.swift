@@ -34,15 +34,6 @@ final class AppSettings {
         didSet { defaults.set(backupFolderBookmark, forKey: "backupFolderBookmark") }
     }
 
-    /// What the Reminders screen shows. Kept until it's changed back.
-    var reminderListShow: ReminderList.Show {
-        didSet { defaults.set(reminderListShow.rawValue, forKey: "reminderListShow") }
-    }
-    /// The category the Reminders screen is filtered to, if any.
-    var reminderCategoryFilter: UUID? {
-        didSet { defaults.set(reminderCategoryFilter?.uuidString, forKey: "reminderCategoryFilter") }
-    }
-
     /// The buttons under Quick Timer, in order.
     var quickTimers: [QuickTimerPreset] {
         didSet { defaults.set(try? JSONEncoder().encode(quickTimers), forKey: "quickTimers") }
@@ -89,8 +80,6 @@ final class AppSettings {
         autoBackupEnabled = defaults.bool(forKey: "autoBackupEnabled")
         lastBackupDate = defaults.object(forKey: "lastBackupDate") as? Date
         backupFolderBookmark = defaults.data(forKey: "backupFolderBookmark")
-        reminderListShow = ReminderList.Show(rawValue: defaults.string(forKey: "reminderListShow") ?? "") ?? .upcoming
-        reminderCategoryFilter = defaults.string(forKey: "reminderCategoryFilter").flatMap(UUID.init(uuidString:))
         quickTimers = defaults.data(forKey: "quickTimers")
             .flatMap { try? JSONDecoder().decode([QuickTimerPreset].self, from: $0) } ?? QuickTimerPreset.defaults
     }
