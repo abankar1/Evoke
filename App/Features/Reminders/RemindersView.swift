@@ -73,6 +73,7 @@ struct RemindersView: View {
             }
             if !groups.isEmpty, !isQuickAdding {
                 TipView(swipeTip)
+                    .glassTip()
                     .listRowBackground(Color.clear)
             }
             ForEach(groups) { group in
@@ -92,6 +93,7 @@ struct RemindersView: View {
             VStack(spacing: 8) {
                 if !isQuickAdding {
                     TipView(quickAddTip)
+                        .glassTip()
                         .padding(.horizontal)
                 }
                 QuickAddBar(

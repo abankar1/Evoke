@@ -33,6 +33,8 @@ struct TimersView: View {
                 if !running.isEmpty {
                     Section("Running") {
                         TipView(superSizeTip)
+                            .glassTip()
+                            .listRowBackground(Color.clear)
                         ForEach(running, id: \.uuid, content: row)
                     }
                 }

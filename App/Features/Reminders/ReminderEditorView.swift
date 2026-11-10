@@ -147,6 +147,8 @@ struct ReminderEditorView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .popoverTip(alarmTip)
+                // Clear, so the popover's own glass shows rather than a solid card on it.
+                .tipBackground(.clear)
             }
             NavigationLink {
                 SoundPickerView(selection: $draft.soundID)
