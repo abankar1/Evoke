@@ -67,7 +67,7 @@ struct HelpArticle: Identifiable {
         ]),
         HelpArticle(title: "When a Reminder Goes Off", symbolName: "alarm", sections: [
             ("Notification or alarm", "A notification respects Silent mode and Focus. An **alarm** rings through both and fills the Lock Screen, so choose it for anything you can't miss."),
-            ("Done and Snooze", "Touch and hold a notification for **Done** and the snooze times. Tap it instead, or tap a reminder in Due, to move it an hour or a day either way. A reminder that goes off at a place has just **Done**, since there's no time to move it to."),
+            ("Done and Snooze", "Touch and hold a notification for **Done** and the snooze times. Tap it instead, or tap a reminder in Due, to pick a new time or step it an hour or a day either way, then tap **Done** to save it. A reminder that goes off at a place has just **Done**, since there's no time to move it to."),
             ("Nag Me", "Under **More Options**, Nag Me keeps alerting until you mark the reminder done or the time you set runs out. iOS only holds so many alerts at once, so a long one may ask you to open the app to line up the rest. The Nag Me screen tells you when."),
             ("DayMinders", "A DayMinder alerts at regular times through the day, such as every 45 minutes for 8 hours, on each day the reminder occurs."),
             ("Pre-alarms", "Pre-alarms give you notice before a reminder, from 5 minutes to a week ahead."),
@@ -84,7 +84,7 @@ struct HelpArticle: Identifiable {
             ("On the Lock Screen", "Running timers appear on the Lock Screen and in the Dynamic Island, with buttons to pause and stop them. When one runs out, it says how long it ran."),
         ]),
         HelpArticle(title: "Staying Organized", symbolName: "tag", sections: [
-            ("Categories", "Make categories in Settings, each with a color and symbol. A reminder's circle takes its category's color, and the filter button on Timers shows one category at a time."),
+            ("Categories", "Make categories in Settings, each with a color and symbol, then use the filter button to see one at a time."),
             ("Searching", "Pull down in the reminders list to search titles and notes."),
             ("Up Next widget", "Add the Up Next widget to your Home Screen or Lock Screen to see what's coming."),
         ]),

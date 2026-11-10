@@ -18,7 +18,7 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Tap **Add a Test Alarm** and allow alarms. Turn on Silent mode and lock the phone. | It rings at the next full minute, with sound, on the Lock Screen. |
 | When it rings, check the button says **Snooze 10 min**, then tap it. | The ring stops and nothing stays on the Lock Screen. Nudge shows the reminder as snoozed, and it rings again 10 minutes later. |
 | When it rings, tap **Stop**. | The reminder moves to Done. |
-| Add a test alarm and keep Nudge open. | When it rings, Nudge's pop-up opens as well as iOS's alarm. **Done**, or moving it, in the pop-up silences the alarm, and **Stop** on iOS's alarm closes the pop-up. |
+| Add a test alarm and keep Nudge open. | When it rings, Nudge's pop-up opens as well as iOS's alarm. Saving a new time with **Done** in the pop-up silences the alarm, and **Stop** on iOS's alarm closes the pop-up. |
 | Add a reminder with **Alarm** and **Nag Me** on. When it rings, tap **Stop**. | That ring ends, and the next nag still comes. |
 | When a nag rings, tap **Done**. | The ring ends, no more nags come, and the reminder moves to Done. |
 | Set an **Alarm** reminder to nag every 1 min for 2 hr. | The Nag Me screen says alarms can't nag more often than every 2 min, and that they stop after about 30 min unless you open the app. |
@@ -58,13 +58,14 @@ The test buttons below are under Settings > Schedule, which only exists when you
 
 | Try this | What should happen |
 |---|---|
-| Tap a reminder in **Due**. | The pop-up opens with Done, **−1 Hour**, **+1 Hour**, **−1 Day**, **+1 Day** and **Edit Reminder**. Both minus buttons are greyed out. |
-| Tap **+1 Hour**, then **−1 Hour**. | The pop-up stays open and the line under the title shows the new time. −1 Hour puts it back in Due, and then greys out. |
+| Tap a reminder in **Due**. | The pop-up opens with a **Remind at** date and time set to now, −1 Hour, +1 Hour, −1 Day, +1 Day, **Done** and **Edit Reminder**. Both minus buttons are greyed out. |
+| Tap **+1 Day**, then **+1 Hour**, then swipe the pop-up away. | The picker moves with each tap, and the minus buttons come alive. Swiping away changes nothing. |
+| Do it again and tap **Done**. | The reminder shows as snoozed until that time. |
 | Open a daily reminder that's still to come. | **+1 Day** is greyed out, since tomorrow already has one, and it isn't offered in the swipe or the menu. |
 | Tap a reminder still to come, due at 17:00, at 14:00. | The editor opens with the same four buttons under **Move**. −1 Hour makes it 16:00 and closes the editor. It then only goes off at 16:00, not at 17:00 as well. |
 | Swipe a reminder left. | **+1 Hour** and **+1 Day** sit next to Delete. |
 | Touch and hold a reminder. | **1 Hour Later** and **1 Day Later** are at the top of the menu. |
-| Tap a reminder's circle, swipe it right, or tap Done in the pop-up. | A buzz as it's marked done, and a lighter one when it's reopened. |
+| Tap a reminder's circle or swipe it right. | A buzz as it's marked done, and a lighter one when it's reopened. |
 | Touch and hold a reminder's notification. | **Snooze 1 day** is under the other snooze times. |
 
 ## 4. Places
@@ -89,6 +90,8 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | If you have an Apple Watch, let a reminder go off. | The notification and its buttons appear on the Watch. |
 | Turn on VoiceOver and go through the main screens. | Everything is read out sensibly and can be used. |
 | Turn on Dark Mode and tap **Quick reminder** with a few reminders in the list. | The panel above the keyboard is dark too, and nothing shows through the time buttons. |
+| Look at the top left of Reminders. | An orange filter that says **All**. Choosing Upcoming or Done changes the list and the button's words, and the choice stays after closing the app until **Reset**. |
+| Scroll the Reminders, Timers and Settings lists. | They slide under a glass band at the top and bottom, the same on every tab. |
 
 ## 6. AlarmKit Lab
 

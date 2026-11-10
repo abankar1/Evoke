@@ -1,14 +1,10 @@
 import ReminderCore
 import SwiftUI
 
-/// An hour or a day, earlier or later: the quick ways to move a reminder. A way that would land in the past is
-/// greyed out.
+/// An hour or a day, earlier or later: the quick ways to move a reminder. A way it can't go, such as into the
+/// past, is greyed out.
 struct ShiftButtons: View {
-    @Environment(AlertCoordinator.self) private var coordinator
-
-    let reminderID: UUID
-    /// Changes whenever the reminder might have moved, so the greyed-out buttons are worked out again.
-    var revision = 0
+    let isEnabled: (ReminderActions.Shift) -> Bool
     let onShift: (ReminderActions.Shift) -> Void
 
     var body: some View {
@@ -22,7 +18,6 @@ struct ShiftButtons: View {
                 button(.dayLater)
             }
         }
-        .id(revision)
     }
 
     private func button(_ shift: ReminderActions.Shift) -> some View {
@@ -34,7 +29,7 @@ struct ShiftButtons: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
-        .disabled(!coordinator.canShift(reminderID, by: shift))
+        .disabled(!isEnabled(shift))
         .accessibilityLabel(Self.spokenTitle(shift))
     }
 

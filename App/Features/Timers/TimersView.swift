@@ -48,6 +48,7 @@ struct TimersView: View {
                 }
             }
             .navigationTitle("Timers")
+            .glassBars()
             .toolbar {
                 // Filtering needs categories to choose between, and there are none until one is made in Settings.
                 if !categoryItems.isEmpty || categoryFilter != nil {

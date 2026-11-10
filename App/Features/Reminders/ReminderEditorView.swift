@@ -76,7 +76,7 @@ struct ReminderEditorView: View {
     /// Moves it without touching its set time, and closes the editor. Anything changed here isn't saved.
     private var delaySection: some View {
         Section {
-            ShiftButtons(reminderID: spec.id) { shift in
+            ShiftButtons { coordinator.canShift(spec.id, by: $0) } onShift: { shift in
                 let id = spec.id
                 Task { await coordinator.shift(id, by: shift) }
                 dismiss()

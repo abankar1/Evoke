@@ -37,8 +37,10 @@ struct RemindersView: View {
                 content(now: context.date)
             }
             .navigationTitle("Reminders")
+            .glassBars()
             .searchable(text: $search, prompt: "Search reminders")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) { filterMenu }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New Reminder", systemImage: "plus") {
                         editor = EditorRequest(spec: settings.newReminder(), isNew: true)
@@ -62,7 +64,8 @@ struct RemindersView: View {
     private func content(now: Date) -> some View {
         let calendar = store.calendar
         let groups = ReminderList.groups(
-            reminders: items.map(\.spec), states: records.map(\.state), search: search,
+            reminders: items.map(\.spec), states: records.map(\.state), categoryID: categoryFilter, search: search,
+            show: settings.reminderListShow,
             now: now, calendar: calendar)
         return List {
             if coordinator.notificationAccess == .denied {
@@ -100,13 +103,18 @@ struct RemindersView: View {
                     },
                     onPick: { title in
                         var spec = settings.newReminder(title: title)
+                        spec.categoryID = categoryFilter
                         editor = EditorRequest(spec: spec, isNew: true)
                     })
             }
-            // The list carries on underneath, and with the keyboard up it would show through the time buttons.
+            // Glass, like the top. With the keyboard up the list would show through the time buttons, so it's solid then.
             .background {
                 if isQuickAdding {
                     Color(.systemGroupedBackground)
+                        .ignoresSafeArea()
+                } else {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
                         .ignoresSafeArea()
                 }
             }
@@ -129,11 +137,79 @@ struct RemindersView: View {
     @ViewBuilder private var emptyState: some View {
         if !search.isEmpty {
             ContentUnavailableView.search(text: search)
+        } else if categoryFilter != nil {
+            ContentUnavailableView("Nothing in This Category", systemImage: "tag")
+        } else if settings.reminderListShow == .done {
+            ContentUnavailableView(
+                "Nothing Done Yet", systemImage: "checkmark.circle",
+                description: Text("Reminders you mark done are kept here, and can be reopened."))
         } else {
             ContentUnavailableView(
                 "No Reminders Yet", systemImage: "bell",
                 description: Text("Type one below, or tap + for more options."))
         }
+    }
+
+    /// The saved category, unless it has since been deleted.
+    private var categoryFilter: UUID? {
+        settings.reminderCategoryFilter.flatMap { id in categories.contains { $0.id == id } ? id : nil }
+    }
+
+    private var isFiltered: Bool { settings.reminderListShow != .all || categoryFilter != nil }
+
+    private static func name(of show: ReminderList.Show) -> String {
+        switch show {
+        case .all: "All"
+        case .upcoming: "Upcoming"
+        case .done: "Done"
+        }
+    }
+
+    /// What the list is showing, on the button itself, so it's clear at a glance.
+    private var filterName: String {
+        let category = categories.first { $0.id == categoryFilter }?.name
+        return [Self.name(of: settings.reminderListShow), category].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// What's chosen here stays until it's changed or reset, across launches too.
+    private var filterMenu: some View {
+        @Bindable var settings = settings
+        return Menu {
+            Section("Show") {
+                Picker("Show", selection: $settings.reminderListShow) {
+                    Label("All", systemImage: "tray.full").tag(ReminderList.Show.all)
+                    Label("Upcoming", systemImage: "calendar").tag(ReminderList.Show.upcoming)
+                    Label("Done", systemImage: "checkmark.circle").tag(ReminderList.Show.done)
+                }
+            }
+            if !categories.isEmpty {
+                Section("Category") {
+                    Picker("Category", selection: $settings.reminderCategoryFilter) {
+                        Label("All Categories", systemImage: "square.grid.2x2").tag(UUID?.none)
+                        ForEach(categories) { category in
+                            Label(category.name, systemImage: category.symbolName).tag(UUID?.some(category.id))
+                        }
+                    }
+                }
+            }
+            if isFiltered {
+                Button("Reset", systemImage: "arrow.counterclockwise") {
+                    settings.reminderListShow = .all
+                    settings.reminderCategoryFilter = nil
+                }
+            }
+        } label: {
+            // A toolbar shows a label's icon alone, so these are laid out by hand to keep the words.
+            HStack(spacing: 6) {
+                Image(systemName: isFiltered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+                Text(filterName)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 6)
+        }
+        .tint(.accentColor)
+        .accessibilityLabel("Filter, showing \(filterName)")
     }
 
     private func rowView(_ row: ReminderList.Row, now: Date) -> some View {

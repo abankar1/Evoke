@@ -67,6 +67,7 @@ struct SettingsView: View {
                 #endif
             }
             .navigationTitle("Settings")
+            .glassBars()
         }
     }
 

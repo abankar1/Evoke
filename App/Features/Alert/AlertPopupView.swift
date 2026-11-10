@@ -1,8 +1,8 @@
 import ReminderCore
 import SwiftUI
 
-/// What a reminder looks like when it goes off with the app open, or when one in Due is tapped: Done, and moving it
-/// an hour or a day either way. It stays open after a move, showing where the reminder went, so a move can be undone.
+/// What a reminder looks like when it goes off with the app open, or when one in Due is tapped. A picker holds the
+/// time it'll go off, which the hour and day buttons move, and nothing changes until Done saves it.
 struct AlertPopupView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ReminderStore.self) private var store
@@ -12,31 +12,34 @@ struct AlertPopupView: View {
     /// Shown as a way into the editor when the pop-up was opened from the list.
     var onEdit: (() -> Void)?
 
-    /// The store doesn't announce its changes, so this marks each move for the view to read things again.
-    @State private var revision = 0
+    /// The time chosen so far. Nil until the pop-up has read where the reminder is.
+    @State private var picked: Date?
 
     var body: some View {
-        // Read again each minute too, as the reminder can go off again or reach its time while this is open.
-        TimelineView(.everyMinute) { context in
-            ScrollView {
-                VStack(spacing: 20) {
-                    if let reminder = store.reminder(id: reference.reminderID) {
-                        header(reminder)
-                        notes(reminder)
-                        actions(reminder, minute: context.date)
-                        if let onEdit {
-                            Button("Edit Reminder", systemImage: "pencil", action: onEdit)
-                        }
-                    } else {
-                        // Deleted between the alert firing and now.
-                        ContentUnavailableView("Reminder Removed", systemImage: "bell.slash")
+        ScrollView {
+            VStack(spacing: 20) {
+                if let reminder = store.reminder(id: reference.reminderID) {
+                    header(reminder)
+                    notes(reminder)
+                    if case .time = reminder.trigger, let range = coordinator.moveRange(reminder.id) {
+                        picker(range)
                     }
+                    doneButton(reminder)
+                    if let onEdit {
+                        Button("Edit Reminder", systemImage: "pencil", action: onEdit)
+                    }
+                } else {
+                    // Deleted between the alert firing and now.
+                    ContentUnavailableView("Reminder Removed", systemImage: "bell.slash")
                 }
-                .padding()
             }
+            .padding()
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .onAppear {
+            if picked == nil { picked = coordinator.moveRange(reference.reminderID)?.current }
+        }
     }
 
     private func header(_ reminder: ReminderSpec) -> some View {
@@ -54,15 +57,13 @@ struct AlertPopupView: View {
                 Text(when)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
             }
         }
         .padding(.top, 12)
     }
 
-    /// When it went off or goes off next, as the list says it, kept up to date as it's moved.
+    /// When it went off or goes off next, as the list says it.
     private func whenText(_ reminder: ReminderSpec) -> String {
-        _ = revision
         guard case .time = reminder.trigger else { return "" }
         let now = Date.now
         return ReminderFormat.subtitle(for: ReminderList.Row(reminder: reminder, status: store.status(of: reminder, now: now)), now: now)
@@ -94,27 +95,36 @@ struct AlertPopupView: View {
         }
     }
 
-    private func actions(_ reminder: ReminderSpec, minute: Date) -> some View {
-        VStack(spacing: 12) {
-            Button {
-                Haptics.done()
-                dismiss()
-                Task { await coordinator.finishAlert(reference) }
-            } label: {
-                Label("Done", systemImage: "checkmark")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-
-            if case .time = reminder.trigger {
-                ShiftButtons(reminderID: reminder.id, revision: revision &+ Int(minute.timeIntervalSince1970 / 60)) { shift in
-                    Task {
-                        await coordinator.shift(reminder.id, by: shift)
-                        withAnimation { revision += 1 }
-                    }
-                }
+    /// The time it'll go off, which the buttons move an hour or a day at a time, within what the reminder allows.
+    private func picker(_ range: ReminderActions.MoveRange) -> some View {
+        let date = picked ?? range.current
+        let earliest = Date.now
+        let latest = range.before.map { $0.addingTimeInterval(-60) } ?? .distantFuture
+        let selection = Binding { date } set: { picked = min(max($0, earliest), latest) }
+        return VStack(spacing: 12) {
+            DatePicker("Remind at", selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
+            ShiftButtons { shift in
+                range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
+            } onShift: { shift in
+                withAnimation { picked = ReminderActions.applying(shift, to: date, calendar: store.calendar) }
             }
         }
+    }
+
+    /// Saves the picked time, if it's been changed, and closes. Marking a reminder done is for the list.
+    private func doneButton(_ reminder: ReminderSpec) -> some View {
+        Button {
+            let id = reminder.id
+            let range = coordinator.moveRange(id)
+            let target = picked
+            dismiss()
+            guard let range, let target, abs(target.timeIntervalSince(range.current)) >= 60 else { return }
+            Task { await coordinator.move(id, to: target) }
+        } label: {
+            Text("Done")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
     }
 }

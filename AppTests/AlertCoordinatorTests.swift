@@ -230,6 +230,17 @@ struct AlertCoordinatorTests {
         #expect(!coordinator.canShift(spec.id, by: .dayEarlier))
     }
 
+    @Test func thePopUpsPickedTimeIsSavedOnlyWhenItIsAllowed() async throws {
+        await started()
+        let spec = reminder(hoursFromNow: 2)
+        await save(spec)
+        #expect(coordinator.moveRange(spec.id)?.current == now.addingTimeInterval(7_200))
+        #expect(await coordinator.move(spec.id, to: now.addingTimeInterval(5_400)))
+        await coordinator.settle()
+        #expect(notificationDates() == [now.addingTimeInterval(5_400)])
+        #expect(!(await coordinator.move(spec.id, to: now.addingTimeInterval(-60))))
+    }
+
     @Test func movingADueReminderSnoozesItFromNow() async throws {
         await started()
         let spec = reminder(hoursFromNow: -1)

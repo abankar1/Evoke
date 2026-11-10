@@ -217,6 +217,20 @@ struct ReminderActionsTests {
         #expect(back.states.first?.movedTo == nil)
     }
 
+    @Test func aReminderCanBeMovedToAnyTimeItAllows() throws {
+        let daily = reminder(start: local(2026, 6, 1, 17), rule: .daily)
+        let now = at(2026, 6, 10, 18)
+        let range = try #require(ReminderActions.moveRange(daily, states: [], now: now, calendar: newYork))
+        #expect(range.current == now)
+        #expect(range.before == at(2026, 6, 11, 17))
+        #expect(range.allows(at(2026, 6, 10, 21, 30), now: now))
+        #expect(!range.allows(at(2026, 6, 11, 17), now: now))
+        #expect(!range.allows(at(2026, 6, 10, 17, 30), now: now))
+        let change = try #require(ReminderActions.moved(daily, states: [], to: at(2026, 6, 10, 21, 30), now: now, calendar: newYork))
+        #expect(change.states.first?.snoozedUntil == at(2026, 6, 10, 21, 30))
+        #expect(ReminderActions.moved(daily, states: [], to: at(2026, 6, 11, 17), now: now, calendar: newYork) == nil)
+    }
+
     @Test func takingASnoozeBackPastNowMakesItDueAgain() throws {
         let spec = reminder(start: local(2026, 6, 10, 9))
         let now = at(2026, 6, 10, 12)
@@ -374,7 +388,7 @@ struct ReminderListTests {
 
         let upcoming = ReminderList.groups(reminders: [daily], states: states, show: .upcoming, now: now, calendar: newYork)
         #expect(sections(upcoming) == [.due])
-        let both = ReminderList.groups(reminders: [daily], states: states, show: .both, now: now, calendar: newYork)
+        let both = ReminderList.groups(reminders: [daily], states: states, show: .all, now: now, calendar: newYork)
         #expect(sections(both) == [.due, .done])
     }
 

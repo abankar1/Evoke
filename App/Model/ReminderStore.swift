@@ -94,6 +94,22 @@ final class ReminderStore {
         return true
     }
 
+    /// Where a reminder is now, and how far it can be moved.
+    func moveRange(id: UUID, now: Date = .now) -> ReminderActions.MoveRange? {
+        guard let reminder = reminder(id: id) else { return nil }
+        return ReminderActions.moveRange(reminder, states: occurrenceStates(), now: now, calendar: calendar)
+    }
+
+    /// False if it can't go there, such as into the past.
+    @discardableResult
+    func move(id: UUID, to date: Date, now: Date = .now) -> Bool {
+        guard let reminder = reminder(id: id),
+              let change = ReminderActions.moved(reminder, states: occurrenceStates(), to: date, now: now, calendar: calendar)
+        else { return false }
+        apply(change)
+        return true
+    }
+
     /// Takes a finished reminder back out of Done. Its history goes with it, so it picks up from the latest occurrence.
     func reopen(id: UUID) {
         guard var spec = reminder(id: id) else { return }

@@ -76,14 +76,23 @@ final class SmokeUITests: XCTestCase {
         // The circle at the start of the row. A swipe wouldn't do here: it only reveals a button also called Done,
         // whose label would pass for the section header.
         app.buttons["Done"].tap()
+        // All is the default, so it stays, under Done.
         XCTAssertTrue(app.staticTexts["Done"].waitForExistence(timeout: 5))
         XCTAssertTrue(row.exists)
-        XCTAssertFalse(app.staticTexts["Today"].exists)
-        XCTAssertFalse(app.staticTexts["Upcoming"].exists)
 
+        let filter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Filter'")).firstMatch
+        filter.tap()
+        app.buttons["Upcoming"].tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row)
+        wait(for: [gone], timeout: 5)
+        XCTAssertTrue(filter.label.contains("Upcoming"))
+
+        // The choice stays until it's reset.
+        filter.tap()
+        app.buttons["Reset"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         app.buttons["Reopen"].tap()
         XCTAssertTrue(app.staticTexts["Today"].waitForExistence(timeout: 2) || app.staticTexts["Upcoming"].exists)
-        XCTAssertFalse(app.staticTexts["Done"].exists)
     }
 
     @MainActor

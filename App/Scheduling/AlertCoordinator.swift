@@ -360,6 +360,19 @@ final class AlertCoordinator {
         return true
     }
 
+    /// Moves a reminder to a chosen time, as the pop-up's Done does.
+    @discardableResult
+    func move(_ reminderID: UUID, to date: Date) async -> Bool {
+        guard store.move(id: reminderID, to: date, now: now()) else { return false }
+        stopRingingAlarms(for: reminderID)
+        await center.removeDelivered(reminderID: reminderID)
+        return true
+    }
+
+    func moveRange(_ reminderID: UUID) -> ReminderActions.MoveRange? {
+        store.moveRange(id: reminderID, now: now())
+    }
+
     /// Whether `shift` would do anything now, for greying out the buttons that wouldn't.
     func canShift(_ reminderID: UUID, by shift: ReminderActions.Shift) -> Bool {
         store.shiftChange(id: reminderID, by: shift, now: now()) != nil
