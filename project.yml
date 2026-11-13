@@ -63,6 +63,9 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # Only Apple's own encryption (HTTPS, file protection), which needs no export paperwork.
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.productivity
         NSAlarmKitUsageDescription: Lets your reminders and timers ring like an alarm, even in Silent mode or Focus.
         NSLocationWhenInUseUsageDescription: Lets a reminder go off when you arrive at or leave a place.
         NSRemindersFullAccessUsageDescription: Lets you import reminders from Apple's Reminders app.

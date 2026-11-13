@@ -19,7 +19,7 @@ final class SmokeUITests: XCTestCase {
 
     @MainActor
     func testTheLabOpensFromSettings() {
-        app.buttons["Settings"].tap()
+        tab("Settings").tap()
         app.swipeUp()
         app.buttons["AlarmKit Lab"].tap()
         XCTAssertTrue(app.staticTexts["Ignored alarm"].waitForExistence(timeout: 5))
@@ -141,7 +141,7 @@ final class SmokeUITests: XCTestCase {
 
     @MainActor
     func testACategoryCanBeMade() {
-        app.buttons["Settings"].tap()
+        tab("Settings").tap()
         app.buttons["Categories"].tap()
         app.buttons["New Category"].tap()
         let name = app.textFields["Name"]
@@ -154,7 +154,7 @@ final class SmokeUITests: XCTestCase {
 
     @MainActor
     func testAQuickTimerRunsAndStops() {
-        app.buttons["Timers"].tap()
+        tab("Timers").tap()
         // A preset starts straight away, from a chip below the wheels.
         app.buttons["Tea 3:00"].tap()
         XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 5))
@@ -169,7 +169,7 @@ final class SmokeUITests: XCTestCase {
 
     @MainActor
     func testQuickTimersCanBeChangedAddedAndDeleted() {
-        app.buttons["Timers"].tap()
+        tab("Timers").tap()
         app.buttons["Edit Quick Timers"].tap()
         XCTAssertTrue(app.navigationBars["Quick Timers"].waitForExistence(timeout: 5))
 
@@ -203,7 +203,7 @@ final class SmokeUITests: XCTestCase {
 
     @MainActor
     func testATimerCanBeSavedAndStarted() {
-        app.buttons["Timers"].tap()
+        tab("Timers").tap()
         app.buttons["New Timer"].tap()
         let title = app.textFields["Title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
@@ -221,7 +221,7 @@ final class SmokeUITests: XCTestCase {
 
     @MainActor
     func testHelpOpensAndSearches() {
-        app.buttons["Settings"].tap()
+        tab("Settings").tap()
         app.swipeUp()
         app.buttons["Help"].tap()
         XCTAssertTrue(app.staticTexts["Adding Reminders"].waitForExistence(timeout: 5))
@@ -231,7 +231,7 @@ final class SmokeUITests: XCTestCase {
 
     @MainActor
     func testABackupCanBeMade() {
-        app.buttons["Settings"].tap()
+        tab("Settings").tap()
         app.buttons["Backups"].tap()
         app.buttons["Back Up Now"].tap()
         XCTAssertTrue(app.buttons["Send Latest Backup"].waitForExistence(timeout: 5))
@@ -240,11 +240,11 @@ final class SmokeUITests: XCTestCase {
     @MainActor
     func testMainScreensPassTheAccessibilityAudit() throws {
         try app.performAccessibilityAudit(for: auditTypes, ignoreKnownIssue)
-        app.buttons["Timers"].tap()
+        tab("Timers").tap()
         try app.performAccessibilityAudit(for: auditTypes, ignoreKnownIssue)
-        app.buttons["Settings"].tap()
+        tab("Settings").tap()
         try app.performAccessibilityAudit(for: auditTypes, ignoreKnownIssue)
-        app.buttons["Reminders"].tap()
+        tab("Reminders").tap()
         app.buttons["New Reminder"].tap()
         XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 5))
         try app.performAccessibilityAudit(for: auditTypes, ignoreKnownIssue)
@@ -261,6 +261,12 @@ final class SmokeUITests: XCTestCase {
     private func ignoreKnownIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         let element = issue.element
         return element == nil || element?.elementType == .tabBar || element?.elementType == .navigationBar
+    }
+
+    /// A tab. On iPad the tab bar and the sidebar both have one, so this takes the first.
+    @MainActor
+    private func tab(_ name: String) -> XCUIElement {
+        app.buttons[name].firstMatch
     }
 
     /// A row that shows a value, whose label reads "Repeat, Never".
