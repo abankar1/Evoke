@@ -142,9 +142,12 @@ struct SnoozeReminderIntent: AppIntent {
         return .result(dialog: "Snoozed \(reminder.title) for \(used) minutes.")
     }
 
-    /// Due, or already snoozed and so pushed back once more.
+    /// Due, or already snoozed and so pushed back once more. A snooze that ends after the next time it's set for
+    /// is still listed, but that next time comes first, so snoozing then would pull it forward.
     static func canSnooze(_ status: ReminderStatus) -> Bool {
-        status.section == .due || status.snoozedUntil != nil
+        if status.section == .due { return true }
+        guard let until = status.snoozedUntil else { return false }
+        return status.nextDate == until
     }
 }
 

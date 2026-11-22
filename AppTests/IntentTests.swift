@@ -31,7 +31,11 @@ struct IntentTests {
 
     @Test func onlyADueOrSnoozedReminderCanBeSnoozed() {
         #expect(SnoozeReminderIntent.canSnooze(ReminderStatus(section: .due)))
-        #expect(SnoozeReminderIntent.canSnooze(ReminderStatus(section: .today, snoozedUntil: .now.addingTimeInterval(600))))
+        let snoozedUntil = Date.now.addingTimeInterval(600)
+        #expect(SnoozeReminderIntent.canSnooze(ReminderStatus(section: .today, nextDate: snoozedUntil, snoozedUntil: snoozedUntil)))
+        // An older snooze that ends after the next time it's set for doesn't make that next one snoozable.
+        #expect(!SnoozeReminderIntent.canSnooze(ReminderStatus(
+            section: .today, nextDate: .now.addingTimeInterval(300), snoozedUntil: .now.addingTimeInterval(3_600))))
         #expect(!SnoozeReminderIntent.canSnooze(ReminderStatus(section: .upcoming, nextDate: .now.addingTimeInterval(86_400))))
         #expect(!SnoozeReminderIntent.canSnooze(ReminderStatus(section: .today, nextDate: .now.addingTimeInterval(600))))
     }

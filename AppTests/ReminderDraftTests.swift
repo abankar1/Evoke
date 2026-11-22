@@ -104,6 +104,36 @@ struct RepeatEditorModelTests {
         let date = LocalDateTime(year: 2026, month: 6, day: 24, hour: 9)
         #expect(RecurrenceRule.MonthlyPattern.choices(for: date) == [.day(24), .weekday(.wednesday, ordinal: 4), .weekday(.wednesday, ordinal: -1)])
     }
+
+    @Test func aSavedEndBeforeTheStartMovesToTheStart() {
+        let early = RecurrenceRule(.days(interval: 1), end: .onDate(LocalDate(year: 2026, month: 6, day: 1)))
+        let repaired = RepeatEditorView.endingNoEarlier(than: tuesday, early)
+        #expect(repaired == RecurrenceRule(.days(interval: 1), end: .onDate(tuesday.localDate)))
+    }
+
+    @Test func anEndOnOrAfterTheStartIsLeftAlone() {
+        let sameDay = RecurrenceRule(.days(interval: 1), end: .onDate(tuesday.localDate))
+        let later = RecurrenceRule(.weeks(interval: 1, on: [.tuesday]), end: .onDate(tuesday.localDate.adding(days: 30)))
+        let counted = RecurrenceRule(.days(interval: 1), end: .afterOccurrences(5))
+        for rule in [sameDay, later, counted] {
+            #expect(RepeatEditorView.endingNoEarlier(than: tuesday, rule) == rule)
+        }
+        #expect(RepeatEditorView.endingNoEarlier(than: tuesday, nil) == nil)
+    }
+}
+
+struct PreAlarmsTests {
+    /// Turning off an imported 20 minutes takes it out of the reminder, but it has to stay listed to be turned back on.
+    @Test func anOffsetItOpenedWithStaysListedOnceOff() {
+        let choices = PreAlarmsView.choices(minutes: [], kept: [20])
+        #expect(choices.contains(20))
+        #expect(choices == choices.sorted())
+    }
+
+    @Test func theUsualLengthsAreListedOnce() {
+        let choices = PreAlarmsView.choices(minutes: [10, 45], kept: [10])
+        #expect(choices == [5, 10, 15, 30, 45, 60, 120, 360, 1_440, 2_880, 10_080])
+    }
 }
 
 struct ChipFlowTests {

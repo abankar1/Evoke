@@ -15,6 +15,8 @@ struct ReminderEditorView: View {
 
     @State private var draft: ReminderDraft
     @State private var showsMoreOptions: Bool
+    /// The pre-alarms it opened with, which stay listed even once they're turned off.
+    private let openingPreAlarms: [Int]
     @State private var confirmsDelete = false
     @FocusState private var isTitleFocused: Bool
 
@@ -26,6 +28,7 @@ struct ReminderEditorView: View {
         var draft = ReminderDraft(spec: spec, calendar: Calendar.reminders())
         if isNew { draft.hasTime = true }
         _draft = State(initialValue: draft)
+        openingPreAlarms = draft.preAlarmMinutes
         _showsMoreOptions = State(initialValue: Self.hasMoreOptions(draft))
     }
 
@@ -180,7 +183,7 @@ struct ReminderEditorView: View {
                 }
                 if draft.timing == .time {
                     NavigationLink {
-                        PreAlarmsView(minutes: $draft.preAlarmMinutes)
+                        PreAlarmsView(minutes: $draft.preAlarmMinutes, kept: openingPreAlarms)
                     } label: {
                         LabeledContent("Pre-Alarms", value: draft.preAlarmMinutes.isEmpty ? "None" : "\(draft.preAlarmMinutes.count)")
                     }
@@ -249,19 +252,38 @@ private struct NotesEditor: View {
     /// Kept in the draft, so Save adds it even if Return was never pressed.
     @Binding var newItem: String
 
+    @FocusState private var isTypingNotes: Bool
+    /// Make Checklist was tapped while typing, and waits for the field to let go.
+    @State private var makesChecklistWhenDone = false
+
     var body: some View {
         if NotesChecklist.isChecklist(notes) {
             checklist
         } else {
             TextField("Notes", text: $notes, axis: .vertical)
                 .lineLimit(1...8)
+                .focused($isTypingNotes)
                 .accessibilityLabel("Notes")
-            if !notes.isEmpty {
-                Button("Make Checklist", systemImage: "checklist") {
+                .onChange(of: isTypingNotes) { _, isTyping in
+                    guard !isTyping, makesChecklistWhenDone else { return }
+                    makesChecklistWhenDone = false
                     notes = NotesChecklist.makeChecklist(notes)
                 }
+            if !notes.isEmpty {
+                Button("Make Checklist", systemImage: "checklist", action: makeChecklist)
             }
         }
+    }
+
+    /// A field still being typed in can put back its own text as it closes, over the checklist made under it, which
+    /// left plain notes on iPad. So the field is let go first, and the checklist made once it has.
+    private func makeChecklist() {
+        guard isTypingNotes else {
+            notes = NotesChecklist.makeChecklist(notes)
+            return
+        }
+        makesChecklistWhenDone = true
+        isTypingNotes = false
     }
 
     @ViewBuilder private var checklist: some View {
@@ -316,10 +338,12 @@ struct PreAlarmsView: View {
     private static let options = [5, 10, 15, 30, 60, 120, 360, 1_440, 2_880, 10_080]
 
     @Binding var minutes: [Int]
+    /// Other lengths the reminder came with, like one imported from Apple's Reminders. They stay listed once
+    /// turned off, so they can be turned back on.
+    var kept: [Int] = []
 
     var body: some View {
-        // Any other length it already has, like one imported from Apple's Reminders, so it can be turned off.
-        List(Array(Set(Self.options + minutes)).sorted(), id: \.self) { option in
+        List(Self.choices(minutes: minutes, kept: kept), id: \.self) { option in
             SelectionRow("\(RuleDescriber.duration(minutes: option)) before", isSelected: minutes.contains(option)) {
                 if let index = minutes.firstIndex(of: option) {
                     minutes.remove(at: index)
@@ -329,6 +353,11 @@ struct PreAlarmsView: View {
             }
         }
         .navigationTitle("Pre-Alarms")
+    }
+
+    /// The usual lengths, plus any other the reminder has or came with, shortest first.
+    static func choices(minutes: [Int], kept: [Int]) -> [Int] {
+        Array(Set(options + kept + minutes)).sorted()
     }
 }
 
