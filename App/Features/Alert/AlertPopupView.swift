@@ -14,6 +14,8 @@ struct AlertPopupView: View {
 
     /// The time chosen so far. Nil until the pop-up has read where the reminder is.
     @State private var picked: Date?
+    /// The picker's earliest time, read once. Reading the clock on every redraw resets the picker as the buttons are tapped.
+    @State private var openedAt = Date.now
 
     var body: some View {
         ScrollView {
@@ -98,24 +100,18 @@ struct AlertPopupView: View {
     /// The time it'll go off, which the buttons move an hour or a day at a time, within what the reminder allows.
     private func picker(_ range: ReminderActions.MoveRange) -> some View {
         let date = picked ?? range.current
-        let earliest = Date.now
+        let earliest = openedAt
         let latest = range.before.map { $0.addingTimeInterval(-60) } ?? .distantFuture
         let selection = Binding { date } set: { picked = min(max($0, earliest), latest) }
         return VStack(spacing: 12) {
-            // The label sits above, so the date has the whole width. Squeezed beside it, iOS shortens some dates to
-            // numbers and the format flicks back and forth as the buttons step it.
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Remind at")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                DatePicker("Remind at", selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            DatePicker("Remind at", selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
+                .transaction { $0.animation = nil }
             ShiftButtons { shift in
                 range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
             } onShift: { shift in
-                withAnimation { picked = ReminderActions.applying(shift, to: date, calendar: store.calendar) }
+                // No animation: the compact picker animates a new date through a numeric format, which flickers
+                // when the buttons are tapped quickly.
+                picked = ReminderActions.applying(shift, to: date, calendar: store.calendar)
             }
         }
     }
