@@ -83,9 +83,16 @@ public enum RuleDescriber {
     }
 
     public static func describe(_ dayMinder: DayMinder, start: LocalDateTime) -> String {
-        let clock = String(format: "%02d:%02d", start.hour, start.minute)
-        return "From \(clock) every \(duration(minutes: dayMinder.everyMinutes)) "
-            + "for \(duration(minutes: dayMinder.durationMinutes)) (\(dayMinder.slotOffsets.count) alerts)"
+        func clock(_ time: LocalDateTime) -> String { String(format: "%02d:%02d", time.hour, time.minute) }
+        // Says what the slots really are, since the interval has a floor and the number of alerts a ceiling.
+        let every = max(DayMinder.minimumInterval, dayMinder.everyMinutes)
+        let offsets = dayMinder.slotOffsets
+        let text = "From \(clock(start)) every \(duration(minutes: every)) "
+        let last = offsets.last ?? 0
+        if offsets.count == DayMinder.maximumAlerts, last + every <= min(dayMinder.durationMinutes, 24 * 60 - 1) {
+            return text + "until \(clock(start.adding(minutes: last))) (\(offsets.count) alerts, the most allowed)"
+        }
+        return text + "for \(duration(minutes: dayMinder.durationMinutes)) (\(offsets.count) alerts)"
     }
 }
 

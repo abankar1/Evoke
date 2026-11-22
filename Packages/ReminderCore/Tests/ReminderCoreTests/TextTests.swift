@@ -111,6 +111,15 @@ struct DescribeTests {
             == "From 09:00 every 45 min for 8 hr (11 alerts)")
     }
 
+    @Test func aDayMinderCutShortSaysWhenItReallyStops() {
+        #expect(RuleDescriber.describe(DayMinder(everyMinutes: 5, durationMinutes: 960), start: start)
+            == "From 09:00 every 5 min until 12:55 (48 alerts, the most allowed)")
+        #expect(RuleDescriber.describe(DayMinder(everyMinutes: 15, durationMinutes: 960), start: start)
+            == "From 09:00 every 15 min until 20:45 (48 alerts, the most allowed)")
+        #expect(RuleDescriber.describe(DayMinder(everyMinutes: 1, durationMinutes: 60), start: start)
+            == "From 09:00 every 5 min for 1 hr (13 alerts)")
+    }
+
     @Test func aNagThatFitsHasNoLimit() {
         let nag = Nag(intervalMinutes: 5, maxDurationMinutes: 60)
         #expect(RuleDescriber.limit(of: nag, asAlarm: false) == nil)

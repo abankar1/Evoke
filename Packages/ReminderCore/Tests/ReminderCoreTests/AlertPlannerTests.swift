@@ -220,6 +220,44 @@ struct AlertPlannerTests {
         #expect(Set(dates).count == dates.count, "Nothing should fire twice at the same moment")
     }
 
+    @Test func aMovedOccurrenceStillGivesWayToTheNextOnceItsOldTimeHasGone() {
+        let daily = reminder(start: local(2026, 10, 1), rule: .daily, nag: Nag(intervalMinutes: 30, maxDurationMinutes: 60))
+        let moved = OccurrenceState(reminderID: daily.id, occurrence: today, movedTo: at(2026, 10, 28, 8, 30))
+        func movedAlerts(at time: Date) -> [Date] {
+            plan([daily], states: [moved], at: time).alerts.filter { $0.occurrence == today }.compactMap(\.nextFireDate)
+        }
+        // Its nags would land on tomorrow's own alerts, so there are none, before and after 09:00 today.
+        #expect(movedAlerts(at: now) == [at(2026, 10, 28, 8, 30)])
+        #expect(movedAlerts(at: at(2026, 10, 27, 10, 1)) == [at(2026, 10, 28, 8, 30)])
+        let dates = plan([daily], states: [moved], at: at(2026, 10, 27, 10, 1)).alerts.compactMap(\.nextFireDate)
+        #expect(Set(dates).count == dates.count, "Nothing should fire twice at the same moment")
+    }
+
+    @Test func aSnoozeThatOutlivesItsOccurrenceStillGivesWayToTheNext() {
+        let hourly = reminder(
+            start: local(2026, 10, 27, 0, 0), rule: RecurrenceRule(.hours(interval: 1)),
+            nag: Nag(intervalMinutes: 10, maxDurationMinutes: 120))
+        let eight = local(2026, 10, 27, 8, 0)
+        let snoozed = OccurrenceState(
+            reminderID: hourly.id, occurrence: eight, snoozedUntil: at(2026, 10, 27, 9, 5), snoozeCount: 1)
+        var budget = PlannerBudget()
+        budget.occurrencesPerReminder = 3
+        for time in [at(2026, 10, 27, 8, 55), at(2026, 10, 27, 9, 1)] {
+            let alerts = plan([hourly], states: [snoozed], at: time, budget: budget).alerts
+            #expect(alerts.filter { $0.occurrence == eight }.map(\.kind) == [.snooze])
+        }
+    }
+
+    @Test func dayMinderSlotsGiveWayToTheNextOccurrence() {
+        let everyTwoHours = reminder(
+            rule: RecurrenceRule(.hours(interval: 2)), dayMinder: DayMinder(everyMinutes: 60, durationMinutes: 240))
+        var budget = PlannerBudget()
+        budget.occurrencesPerReminder = 3
+        let alerts = plan([everyTwoHours], budget: budget).alerts
+        #expect(alerts.compactMap(\.nextFireDate) == (9...17).map { at(2026, 10, 27, $0) })
+        #expect(alerts.map(\.kind) == [.main, .dayMinder, .main, .dayMinder, .main] + Array(repeating: .dayMinder, count: 4))
+    }
+
     @Test func aFrequentReminderWithALongNagStillPlansWhatIsAhead() {
         // More occurrences fall inside the nag window than the planner keeps per reminder.
         let nagging = reminder(
@@ -402,6 +440,17 @@ struct AlertPlannerTests {
         #expect(result.alerts.first?.trigger == .once(at(2026, 10, 28)))
     }
 
+    @Test func doneFurtherAheadStillRulesOutARepeatingAlert() {
+        let daily = reminder(start: local(2026, 10, 1), rule: .daily)
+        let done = OccurrenceState(reminderID: daily.id, occurrence: local(2026, 10, 29), doneAt: now)
+        let result = plan([daily], states: [done])
+        #expect(!result.alerts.contains(where: isRepeating))
+        #expect(result.alerts.prefix(3).map(\.trigger) == [at(2026, 10, 27), at(2026, 10, 28), at(2026, 10, 30)].map { .once($0) })
+        // A state left over from an old schedule, on a day and time the reminder no longer has, changes nothing.
+        let stale = OccurrenceState(reminderID: daily.id, occurrence: local(2026, 10, 29, 10, 0), doneAt: now)
+        #expect(plan([daily], states: [stale]).alerts.first.map(isRepeating) == true)
+    }
+
     @Test func seriesWithAnEndUseOneShots() {
         let rule = RecurrenceRule(.days(interval: 1), end: .afterOccurrences(40))
         let result = plan([reminder(start: local(2026, 10, 20), rule: rule)])
@@ -513,6 +562,50 @@ struct AlertPlannerTests {
         let result = plan(oneShots + [daily], budget: budget)
         #expect(result.alerts.contains(where: isRepeating))
         #expect(result.alerts.contains { $0.kind == .sentinel })
+    }
+
+    @Test func aRepeatingAlertThatDoesNotFitFallsBackToOneShots() throws {
+        // The usual DayMinder on weekdays takes 55 requests, so another weekday reminder pushes its last slot out.
+        let minder = reminder(
+            "Stretch", start: local(2026, 10, 26), rule: .weekdays, dayMinder: DayMinder(everyMinutes: 45, durationMinutes: 480))
+        let early = reminder("Coffee", start: local(2026, 10, 26, 8, 30), rule: .weekdays)
+        let result = plan([minder, early])
+        #expect(result.notificationRequestCount <= 58)
+        #expect(result.alerts.contains { $0.trigger == .once(at(2026, 10, 27, 16, 30)) && $0.kind == .dayMinder })
+        let sentinel = try #require(result.alerts.first { $0.kind == .sentinel })
+        #expect(sentinel.nextFireDate == at(2026, 10, 29, 16, 30))
+    }
+
+    @Test func slotsLeftOverByAPatternTooBigToFitAreStillUsed() throws {
+        // Every 30 minutes for 8 hours on weekdays: 17 slots at 5 requests each, far more than iOS holds.
+        let minder = reminder(
+            start: local(2026, 10, 26), rule: .weekdays, dayMinder: DayMinder(everyMinutes: 30, durationMinutes: 480))
+        let result = plan([minder])
+        #expect(result.notificationRequestCount == 58)
+        #expect(result.isTruncated)
+        // Whatever doesn't make it as a repeating alert comes as a one-shot, until the sentinel asks for the app.
+        let sentinel = try #require(result.alerts.first { $0.kind == .sentinel }?.nextFireDate)
+        let timed = Set(result.alerts.compactMap(\.nextFireDate))
+        for slot in DayMinder(everyMinutes: 30, durationMinutes: 480).slotOffsets {
+            let date = local(2026, 10, 27).adding(minutes: slot).date(in: newYork)
+            #expect(timed.contains(date) || sentinel <= date)
+        }
+    }
+
+    @Test func aFullSetOfRepeatingAlertsStillLeavesRoomForTheSentinel() throws {
+        let minder = reminder(
+            "Move", start: local(2026, 10, 26, 8, 0), rule: .weekdays, dayMinder: DayMinder(everyMinutes: 60, durationMinutes: 600))
+        let evenings = [20, 21, 22].map { reminder("Evening \($0)", start: local(2026, 10, 1, $0, 0), rule: .daily) }
+        let fullUp = plan([minder] + evenings, at: at(2026, 10, 27, 7, 0))
+        #expect(fullUp.notificationRequestCount == 58)
+        #expect(!fullUp.isTruncated)
+
+        let oneOff = reminder("Dentist", start: local(2026, 10, 27, 15, 0))
+        let result = plan([minder] + evenings + [oneOff], at: at(2026, 10, 27, 7, 0))
+        #expect(result.notificationRequestCount <= 58)
+        let sentinel = try #require(result.alerts.first { $0.kind == .sentinel })
+        #expect(sentinel.nextFireDate == at(2026, 10, 27, 15, 0))
+        #expect(result.isTruncated)
     }
 
     @Test func aLongPlanStaysWithinIOSLimits() {

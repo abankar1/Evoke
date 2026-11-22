@@ -115,6 +115,12 @@ private struct OccurrenceKey: Hashable {
     var occurrence: LocalDateTime
 }
 
+/// One of a reminder's main or DayMinder slots, which is what each repeating alert covers.
+private struct SlotKey: Hashable {
+    var reminderID: UUID
+    var index: Int
+}
+
 /// Everything that should be scheduled, until `finish()` applies the budgets.
 private struct Plan {
     let input: PlannerInput
@@ -124,6 +130,8 @@ private struct Plan {
     var locations: [PlannedAlert] = []
     var repeating: [PlannedAlert] = []
     var oneShots: [PlannedAlert] = []
+    /// One-shots for each slot a repeating alert covers, in case the repeating alert doesn't fit.
+    var standIns: [SlotKey: [PlannedAlert]] = [:]
     var fallbacks = 0
 
     init(input: PlannerInput) {
@@ -202,10 +210,16 @@ private struct Plan {
             // A moved one's nags and DayMinder slots carry on after its new time, just as they would after the old.
             let lingering = state.movedTo?.addingTimeInterval(TimeInterval(windowMinutes * 60))
             guard let until = [state.snoozedUntil, lingering].compactMap(\.self).max(), until >= earliest else { continue }
+            let date = state.occurrence.date(in: calendar)
+            // The one after it still takes over, just as it would have before this occurrence's time went by.
+            let following = trigger.recurrence == nil ? nil : RecurrenceEngine.occurrences(
+                start: trigger.start, rule: trigger.recurrence, calendar: calendar,
+                from: date.addingTimeInterval(1), through: .distantFuture, limit: 2
+            ).first { $0.date > date }?.date
             addOccurrence(
-                Occurrence(index: -1, local: state.occurrence, date: state.occurrence.date(in: calendar)),
+                Occurrence(index: -1, local: state.occurrence, date: date),
                 of: reminder, trigger: trigger, nag: nag, slots: slots, isNagging: isNagging,
-                delivery: delivery, coveredByPatterns: patterns != nil, nextOccurrence: nil, calendar: calendar)
+                delivery: delivery, coveredByPatterns: patterns != nil, nextOccurrence: following, calendar: calendar)
         }
     }
 
@@ -220,20 +234,30 @@ private struct Plan {
         // Moved before it went off: it all happens at the new time instead, as if it had been set for then.
         let when = state?.movedTo ?? occurrence.date
         let whenLocal = state?.movedTo.map { LocalDateTime($0, calendar: calendar) } ?? occurrence.local
-        func schedule(_ kind: PlannedAlert.Kind, _ index: Int, at date: Date, body: String, nagging: Bool) {
-            guard date >= earliest else { return }
-            oneShots.append(alert(
+        func make(_ kind: PlannedAlert.Kind, _ index: Int, at date: Date, body: String, nagging: Bool) -> PlannedAlert? {
+            guard date >= earliest else { return nil }
+            return alert(
                 for: reminder, kind: kind, index: index, occurrence: occurrence.local, delivery: delivery,
-                trigger: .once(date), nextFireDate: date, body: body, isNagging: nagging))
+                trigger: .once(date), nextFireDate: date, body: body, isNagging: nagging)
+        }
+        func schedule(_ kind: PlannedAlert.Kind, _ index: Int, at date: Date, body: String, nagging: Bool) {
+            if let made = make(kind, index, at: date, body: body, nagging: nagging) { oneShots.append(made) }
         }
 
-        if !coveredByPatterns {
-            for (index, offset) in slots.enumerated() {
-                // DayMinder slots follow the clock, so "every 45 minutes" stays on the same times through DST.
-                let date = offset == 0 ? when : whenLocal.adding(minutes: offset).date(in: calendar)
-                schedule(
-                    index == 0 ? .main : .dayMinder, index, at: date,
-                    body: Self.slotBody(reminder, slot: index, of: slots.count), nagging: isNagging)
+        for (index, offset) in slots.enumerated() {
+            // DayMinder slots follow the clock, so "every 45 minutes" stays on the same times through DST.
+            let date = offset == 0 ? when : whenLocal.adding(minutes: offset).date(in: calendar)
+            // Like nags, the slots give way to the next occurrence, so a reminder that repeats every hour or two
+            // doesn't alert two or three times at once.
+            if index > 0, let nextOccurrence, date >= nextOccurrence { break }
+            guard let made = make(
+                index == 0 ? .main : .dayMinder, index, at: date,
+                body: Self.slotBody(reminder, slot: index, of: slots.count), nagging: isNagging)
+            else { continue }
+            if coveredByPatterns {
+                standIns[SlotKey(reminderID: reminder.id, index: index), default: []].append(made)
+            } else {
+                oneShots.append(made)
             }
         }
 
@@ -331,6 +355,16 @@ private struct Plan {
                 return nil
             }
         }
+        // The same goes for any later occurrence already dealt with, such as one marked done ahead of time.
+        for state in statesByReminder[reminder.id] ?? []
+        where state.doneAt != nil || state.snoozedUntil != nil || state.movedTo != nil {
+            let date = state.occurrence.date(in: calendar)
+            // States left over from before the schedule was changed don't count.
+            if date > latest,
+               RecurrenceEngine.next(start: start, rule: rule, calendar: calendar, onOrAfter: date)?.local == state.occurrence {
+                return nil
+            }
+        }
         return patterns
     }
 
@@ -420,29 +454,43 @@ private struct Plan {
             }
         }
 
-        // Then repeating alerts, since each covers every future occurrence.
+        // Then repeating alerts, since each covers every future occurrence. One that doesn't fit hands over to its
+        // one-shots, so it still alerts as far as there's room and the sentinel marks where it stops.
+        var pool = oneShots
+        var admitted: [(alert: PlannedAlert, fellBack: Bool)] = []
         for var alert in repeating.sorted(by: fireOrder) {
-            if alert.delivery == .alarm {
+            let wantedAlarm = alert.delivery == .alarm
+            if wantedAlarm {
                 if alarmSlots > 0 {
                     alarmSlots -= 1
                     kept.append(alert)
                     continue
                 }
                 alert.delivery = .notification
-                fallbacks += 1
             }
             let cost = alert.notificationRequestIDs.count
             if cost <= notificationSlots {
                 notificationSlots -= cost
-                kept.append(alert)
+                admitted.append((alert, wantedAlarm))
             } else {
-                dropped += 1
+                pool += standIns(for: alert)
             }
+        }
+        // One-shots waiting with every slot taken would be lost without a word, so the last repeating alert gives
+        // way to its one-shots and leaves room for the sentinel.
+        let needsSlot = pool.contains { $0.delivery == .notification } || pool.count > alarmSlots
+        if notificationSlots == 0, needsSlot, let last = admitted.popLast() {
+            notificationSlots += last.alert.notificationRequestIDs.count
+            pool += standIns(for: last.alert)
+        }
+        for (alert, fellBack) in admitted {
+            kept.append(alert)
+            if fellBack { fallbacks += 1 }
         }
 
         // One-shots soonest first. Alarms that don't fit become notifications.
         var notifications: [PlannedAlert] = []
-        for var alert in oneShots.sorted(by: fireOrder) {
+        for var alert in pool.sorted(by: fireOrder) {
             if alert.delivery == .alarm {
                 if alarmSlots > 0 {
                     alarmSlots -= 1
@@ -475,6 +523,11 @@ private struct Plan {
             notificationRequestCount: kept.filter { $0.delivery == .notification }
                 .reduce(0) { $0 + $1.notificationRequestIDs.count },
             alarmCount: kept.filter { $0.delivery == .alarm }.count)
+    }
+
+    private func standIns(for alert: PlannedAlert) -> [PlannedAlert] {
+        guard case .reminder(let id) = alert.owner else { return [] }
+        return standIns[SlotKey(reminderID: id, index: alert.index)] ?? []
     }
 
     private func sentinel(at date: Date) -> PlannedAlert {
