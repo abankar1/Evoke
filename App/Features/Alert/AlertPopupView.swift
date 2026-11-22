@@ -1,7 +1,7 @@
 import ReminderCore
 import SwiftUI
 
-/// What a reminder looks like when it goes off with the app open, or when one in Due is tapped. A picker holds the
+/// What a reminder looks like when it goes off with the app open, or when an open one is tapped in the list. A picker holds the
 /// time it'll go off, which the hour and day buttons move, and nothing changes until Done saves it.
 struct AlertPopupView: View {
     @Environment(\.dismiss) private var dismiss
@@ -16,6 +16,9 @@ struct AlertPopupView: View {
     @State private var picked: Date?
     /// The picker's earliest time, read once. Reading the clock on every redraw resets the picker as the buttons are tapped.
     @State private var openedAt = Date.now
+    /// Where it was when the pop-up opened. Done compares the pick with this, not with now, so a due reminder left
+    /// open for a while isn't moved by the clock alone.
+    @State private var opening: ReminderActions.MoveRange?
 
     var body: some View {
         ScrollView {
@@ -40,7 +43,10 @@ struct AlertPopupView: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .onAppear {
-            if picked == nil { picked = coordinator.moveRange(reference.reminderID)?.current }
+            if picked == nil {
+                opening = coordinator.moveRange(reference.reminderID)
+                picked = opening?.current
+            }
         }
     }
 
@@ -97,33 +103,17 @@ struct AlertPopupView: View {
         }
     }
 
-    /// The time it'll go off, which the buttons move an hour or a day at a time, within what the reminder allows.
     private func picker(_ range: ReminderActions.MoveRange) -> some View {
-        let date = picked ?? range.current
-        let earliest = openedAt
-        let latest = range.before.map { $0.addingTimeInterval(-60) } ?? .distantFuture
-        let selection = Binding { date } set: { picked = min(max($0, earliest), latest) }
-        return VStack(spacing: 12) {
-            DatePicker("Remind at", selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
-                .transaction { $0.animation = nil }
-            ShiftButtons { shift in
-                range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
-            } onShift: { shift in
-                // No animation: the compact picker animates a new date through a numeric format, which flickers
-                // when the buttons are tapped quickly.
-                picked = ReminderActions.applying(shift, to: date, calendar: store.calendar)
-            }
-        }
+        NextAlertPicker(title: "Remind at", range: range, picked: $picked, earliest: openedAt)
     }
 
     /// Saves the picked time, if it's been changed, and closes. Marking a reminder done is for the list.
     private func doneButton(_ reminder: ReminderSpec) -> some View {
         Button {
             let id = reminder.id
-            let range = coordinator.moveRange(id)
-            let target = picked
+            let target = NextAlertPicker.change(picked, from: opening)
             dismiss()
-            guard let range, let target, abs(target.timeIntervalSince(range.current)) >= 60 else { return }
+            guard let target else { return }
             Task { await coordinator.move(id, to: target) }
         } label: {
             Text("Done")

@@ -222,8 +222,10 @@ struct RemindersView: View {
         )
         .contentShape(Rectangle())
         .onTapGesture {
-            // Something due most likely wants dealing with, so it gets Done and the quick ways to put it off.
-            if row.status.section == .due {
+            // An open reminder gets the short pop-up, with the quick ways to move it and a way into the editor.
+            // A place reminder has no time to move, so it only gets one once it's due.
+            let isTimed = if case .time = row.reminder.trigger { true } else { false }
+            if !isDone, row.status.section == .due || isTimed {
                 quickCard = AlertReference(reminderID: row.id, occurrence: nil)
             } else {
                 editor = EditorRequest(spec: row.reminder, isNew: false)

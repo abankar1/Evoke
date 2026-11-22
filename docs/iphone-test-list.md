@@ -62,7 +62,8 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Tap **+1 Day**, then **+1 Hour**, then swipe the pop-up away. | The picker moves with each tap, and the minus buttons come alive. Swiping away changes nothing. |
 | Do it again and tap **Done**. | The reminder shows as snoozed until that time. |
 | Open a daily reminder that's still to come. | **+1 Day** is greyed out, since tomorrow already has one, and it isn't offered in the swipe or the menu. |
-| Tap a reminder still to come, due at 17:00, at 14:00. | The editor opens with the same four buttons under **Move**. −1 Hour makes it 16:00 and closes the editor. It then only goes off at 16:00, not at 17:00 as well. |
+| Tap a reminder still to come, due at 17:00, at 14:00. | The same short pop-up opens, set to 17:00. −1 Hour makes it 16:00, and **Done** saves it. It then only goes off at 16:00, not at 17:00 as well. **Edit Reminder** opens the full editor. |
+| In the full editor, tap +1 Day twice under **Move**, then **Save**. Open the editor again. | The editor stays open while you tap, and **Next Alert** moves a day each time. After saving, the list shows the new time, and so does **Next Alert** when you open it again. **Cancel** instead leaves it where it was. |
 | Swipe a reminder left. | **+1 Hour** and **+1 Day** sit next to Delete. |
 | Touch and hold a reminder. | **1 Hour Later** and **1 Day Later** are at the top of the menu. |
 | Tap a reminder's circle or swipe it right. | A buzz as it's marked done, and a lighter one when it's reopened. |

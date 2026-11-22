@@ -52,6 +52,40 @@ struct ShiftButtons: View {
     }
 }
 
+/// The time a reminder goes off next, which the buttons step an hour or a day at a time within what it allows.
+/// Nothing is saved here: whoever shows it applies `picked` when the person is done.
+struct NextAlertPicker: View {
+    let title: String
+    let range: ReminderActions.MoveRange
+    @Binding var picked: Date?
+    /// Read once by the caller. Reading the clock on every redraw resets the picker as the buttons are tapped.
+    let earliest: Date
+    @Environment(ReminderStore.self) private var store
+
+    var body: some View {
+        let date = picked ?? range.current
+        let latest = range.before.map { $0.addingTimeInterval(-60) } ?? .distantFuture
+        let selection = Binding { date } set: { picked = min(max($0, earliest), latest) }
+        VStack(spacing: 12) {
+            DatePicker(title, selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
+                .transaction { $0.animation = nil }
+            ShiftButtons { shift in
+                range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
+            } onShift: { shift in
+                // No animation: the compact picker animates a new date through a numeric format, which flickers
+                // when the buttons are tapped quickly.
+                picked = ReminderActions.applying(shift, to: date, calendar: store.calendar)
+            }
+        }
+    }
+
+    /// The picked time, if it's far enough from where the reminder is now to be a change.
+    static func change(_ picked: Date?, from range: ReminderActions.MoveRange?) -> Date? {
+        guard let picked, let range, abs(picked.timeIntervalSince(range.current)) >= 60 else { return nil }
+        return picked
+    }
+}
+
 /// Felt as well as seen: a firm tap for finishing something, and a lighter one for bringing it back.
 enum Haptics {
     @MainActor static func done() {

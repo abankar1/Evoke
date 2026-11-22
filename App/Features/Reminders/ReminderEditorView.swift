@@ -19,6 +19,10 @@ struct ReminderEditorView: View {
     private let openingPreAlarms: [Int]
     @State private var confirmsDelete = false
     @FocusState private var isTitleFocused: Bool
+    /// Where the next alert is now, read when the editor opens, and where the Move buttons have put it since.
+    @State private var moveRange: ReminderActions.MoveRange?
+    @State private var pickedNext: Date?
+    @State private var openedAt = Date.now
 
     private let alarmTip = AlarmStyleTip()
 
@@ -66,6 +70,10 @@ struct ReminderEditorView: View {
             }
             .onAppear {
                 if isNew && draft.title.isEmpty { isTitleFocused = true }
+                if canDelay, moveRange == nil {
+                    moveRange = coordinator.moveRange(spec.id)
+                    pickedNext = moveRange?.current
+                }
             }
         }
     }
@@ -76,16 +84,18 @@ struct ReminderEditorView: View {
         return true
     }
 
-    /// Moves it without touching its set time, and closes the editor. Anything changed here isn't saved.
-    private var delaySection: some View {
-        Section {
-            ShiftButtons { coordinator.canShift(spec.id, by: $0) } onShift: { shift in
-                let id = spec.id
-                Task { await coordinator.shift(id, by: shift) }
-                dismiss()
+    /// Moves just its next alert, leaving its set time and repeat alone. The buttons step the time here, and Save
+    /// applies it.
+    @ViewBuilder private var delaySection: some View {
+        if let range = moveRange {
+            Section {
+                NextAlertPicker(title: "Next Alert", range: range, picked: $pickedNext, earliest: openedAt)
+                    .padding(.vertical, 4)
+            } header: {
+                Text("Move")
+            } footer: {
+                Text("Moves only the next alert. Its set time and repeat stay as they are.")
             }
-        } header: {
-            Text("Move")
         }
     }
 
@@ -239,7 +249,14 @@ struct ReminderEditorView: View {
         } else if let current = store.reminder(id: spec.id) {
             // It may have been marked done, or had items ticked, from an alert while this was open. Saving the
             // copy the editor started with would undo that.
-            store.save(draft.applied(to: current, openedAs: spec, calendar: store.calendar))
+            let saved = draft.applied(to: current, openedAs: spec, calendar: store.calendar)
+            store.save(saved)
+            // A new set time or repeat starts the reminder afresh, so a move picked for the old one no longer fits. The
+            // pick is compared with where it was when the editor opened, so a due one left open isn't moved by the clock.
+            if saved.trigger == current.trigger, let target = NextAlertPicker.change(pickedNext, from: moveRange) {
+                let id = spec.id
+                Task { await coordinator.move(id, to: target) }
+            }
         }
         // Otherwise it was deleted meanwhile, and saving would bring it back.
         dismiss()
