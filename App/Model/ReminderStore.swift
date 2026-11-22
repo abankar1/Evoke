@@ -10,6 +10,8 @@ final class ReminderStore {
     @ObservationIgnored let context: ModelContext
     /// Runs after each change, for anything that follows the data (the alert schedule).
     @ObservationIgnored var onChange: (() -> Void)?
+    /// Goes up with every change, so a screen can tell its copy is out of date without reading the data itself.
+    private(set) var revision = 0
 
     init(context: ModelContext) {
         self.context = context
@@ -34,6 +36,45 @@ final class ReminderStore {
     func categories() -> [CategorySpec] {
         let sorted = FetchDescriptor<CategoryItem>(sortBy: [SortDescriptor(\.sortOrder)])
         return ((try? context.fetch(sorted)) ?? []).map(\.spec)
+    }
+
+    /// Everything as stored, not yet decoded. Cheap to read here, and safe to hand to another thread to decode there.
+    struct RawSnapshot: Sendable {
+        struct Reminder: Sendable {
+            var id: UUID
+            var title: String
+            var data: Data
+        }
+        struct State: Sendable {
+            var reminderID: UUID
+            var data: Data
+        }
+        struct Category: Sendable {
+            var id: UUID
+            var data: Data
+        }
+
+        var reminders: [Reminder] = []
+        var states: [State] = []
+        /// In the order they're listed.
+        var categories: [Category] = []
+
+        /// What `reminders()`, `occurrenceStates()` and `categories()` would return. Slow with a lot stored, so it's
+        /// for a background thread.
+        func decoded() -> (reminders: [ReminderSpec], states: [OccurrenceState], categories: [CategorySpec]) {
+            (reminders.map { ReminderItem.decodeSpec($0.data, id: $0.id, title: $0.title) },
+             states.map { OccurrenceRecord.decodeState($0.data, reminderID: $0.reminderID) },
+             categories.map { CategoryItem.decodeSpec($0.data, id: $0.id) })
+        }
+    }
+
+    func rawSnapshot() -> RawSnapshot {
+        let sorted = FetchDescriptor<CategoryItem>(sortBy: [SortDescriptor(\.sortOrder)])
+        return RawSnapshot(
+            reminders: items().map { .init(id: $0.uuid, title: $0.title, data: $0.specData) },
+            states: ((try? context.fetch(FetchDescriptor<OccurrenceRecord>())) ?? [])
+                .map { .init(reminderID: $0.reminderID, data: $0.stateData) },
+            categories: ((try? context.fetch(sorted)) ?? []).map { .init(id: $0.uuid, data: $0.specData) })
     }
 
     func status(of reminder: ReminderSpec, now: Date = .now) -> ReminderStatus {
@@ -250,6 +291,7 @@ final class ReminderStore {
 
     private func commit() {
         try? context.save()
+        revision += 1
         onChange?()
     }
 }

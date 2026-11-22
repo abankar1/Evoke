@@ -37,16 +37,16 @@ struct TimerLiveActivity: Widget {
                 }
             } compactLeading: {
                 Image(systemName: attributes.symbolName)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.timer)
             } compactTrailing: {
                 TimerClock(clock: state.clock, isOver: false)
                     .monospacedDigit()
                     .frame(maxWidth: 52)
             } minimal: {
                 Image(systemName: attributes.symbolName)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.timer)
             }
-            .keylineTint(.orange)
+            .keylineTint(Theme.Palette.timer)
         }
     }
 }
@@ -62,7 +62,7 @@ private struct TimerTitle: View {
                     .lineLimit(1)
             } icon: {
                 Image(systemName: attributes.symbolName)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.Palette.timer)
             }
             .font(.headline)
             if let detail = state.detail {
@@ -130,7 +130,7 @@ private struct TimerControls: View {
             .font(.subheadline)
             .lineLimit(1)
             .fixedSize()
-            .tint(.orange)
+            .tint(Theme.Palette.timer)
         }
     }
 }

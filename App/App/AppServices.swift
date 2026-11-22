@@ -34,6 +34,7 @@ final class AppServices {
         coordinator = AlertCoordinator(store: store, settings: settings, asksForPermission: !isUITesting)
         timers = TimerController(context: container.mainContext, asksForPermission: !isUITesting)
         backups = BackupService(store: store, timers: timers, settings: settings)
+        ReminderListModel.prime(from: store, settings: settings)
         let coordinator = coordinator
         let timers = timers
         // Siri's phrases with a timer or reminder in them only know the names it was last told.

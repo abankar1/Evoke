@@ -11,6 +11,8 @@ struct AlertPopupView: View {
     let reference: AlertReference
     /// Shown as a way into the editor when the pop-up was opened from the list.
     var onEdit: (() -> Void)?
+    /// Marks it done for the list, which shows it going. Without one, Done here marks it done itself.
+    var onMarkDone: (() -> Void)?
 
     /// The time chosen so far. Nil until the pop-up has read where the reminder is.
     @State private var picked: Date?
@@ -43,10 +45,8 @@ struct AlertPopupView: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .onAppear {
-            if picked == nil {
-                opening = coordinator.moveRange(reference.reminderID)
-                picked = opening?.current
-            }
+            // Nothing is picked until the buttons or the picker are touched, so Done leaves the time alone.
+            if opening == nil { opening = coordinator.moveRange(reference.reminderID) }
         }
     }
 
@@ -107,17 +107,31 @@ struct AlertPopupView: View {
         NextAlertPicker(title: "Remind at", range: range, picked: $picked, earliest: openedAt)
     }
 
-    /// Saves the picked time, if it's been changed, and closes. Marking a reminder done is for the list.
+    /// Done marks it done. Once the time's been changed the button reads Save instead, and moves it there.
     private func doneButton(_ reminder: ReminderSpec) -> some View {
-        Button {
+        let target = NextAlertPicker.change(picked, from: opening)
+        return Button {
             let id = reminder.id
-            let target = NextAlertPicker.change(picked, from: opening)
+            let reference = reference
+            let isFromList = onEdit != nil
+            let onMarkDone = onMarkDone
+            Haptics.done()
             dismiss()
-            guard let target else { return }
-            Task { await coordinator.move(id, to: target) }
+            if target == nil, isFromList, let onMarkDone { return onMarkDone() }
+            Task {
+                if let target {
+                    await coordinator.move(id, to: target)
+                } else if isFromList {
+                    await coordinator.markDone(id)
+                } else {
+                    // Just as Done on the notification or alarm would.
+                    await coordinator.finishAlert(reference)
+                }
+            }
         } label: {
-            Text("Done")
+            Text(target == nil ? "Done" : "Save")
                 .frame(maxWidth: .infinity)
+                .contentTransition(.identity)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)

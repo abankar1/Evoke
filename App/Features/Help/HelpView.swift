@@ -67,7 +67,7 @@ struct HelpArticle: Identifiable {
         ]),
         HelpArticle(title: "When a Reminder Goes Off", symbolName: "alarm", sections: [
             ("Notification or alarm", "A notification respects Silent mode and Focus. An **alarm** rings through both and fills the Lock Screen, so choose it for anything you can't miss."),
-            ("Done and Snooze", "Touch and hold a notification for **Done** and the snooze times. Tap it instead, or tap a reminder in the list, to pick a new time or step it an hour or a day either way, then tap **Done** to save it. A reminder that goes off at a place has just **Done**, since there's no time to move it to."),
+            ("Done and Snooze", "Touch and hold a notification for **Done** and the snooze times. Tap it instead, or tap a reminder in the list, to mark it **Done**, or to pick a new time or step it an hour or a day either way and tap **Save**. A reminder that goes off at a place has just **Done**, since there's no time to move it to."),
             ("Nag Me", "Under **More Options**, Nag Me keeps alerting until you mark the reminder done or the time you set runs out. iOS only holds so many alerts at once, so a long one may ask you to open the app to line up the rest. The Nag Me screen tells you when."),
             ("DayMinders", "A DayMinder alerts at regular times through the day, such as every 45 minutes for 8 hours, on each day the reminder occurs."),
             ("Pre-alarms", "Pre-alarms give you notice before a reminder, from 5 minutes to a week ahead."),
@@ -95,7 +95,6 @@ struct HelpArticle: Identifiable {
         HelpArticle(title: "Backups and Sharing", symbolName: "externaldrive", sections: [
             ("Backups", "Nudge backs up once a day and keeps the last 7. In **Settings > Backups** you can back up now, send a backup by Mail or AirDrop, or save one to Files."),
             ("Restoring", "Restoring replaces everything with what's in the backup. Your current data is backed up first, so you can go back."),
-            ("Sharing a reminder", "Touch and hold a reminder and tap **Share**. It goes as text, along with a file that adds the reminder to someone else's Nudge."),
             ("From Apple's Reminders", "**Settings > Import from Reminders** copies reminders across, including their dates and repeats. Your reminders in Apple's app aren't changed."),
         ]),
     ]

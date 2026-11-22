@@ -186,7 +186,7 @@ struct BackupServiceTests {
         fill()
         let file = directory.appending(path: "shared.nudgebackup")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try ReminderShareItem(spec: ReminderSpec(title: "Tea"), categoryName: nil).fileData.write(to: file)
+        try SharedFileTests.file(ReminderSpec(title: "Tea")).write(to: file)
         #expect(throws: BackupCodec.Failure.notABackup) { try backups.restore(from: file) }
         #expect(store.reminders().map(\.title) == ["Bins"])
     }

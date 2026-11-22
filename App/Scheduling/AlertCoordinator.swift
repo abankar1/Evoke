@@ -188,26 +188,44 @@ final class AlertCoordinator {
         replanTask = nil
     }
 
-    private func makePlan() -> PlanResult {
-        AlertPlanner.plan(PlannerInput(
-            reminders: store.reminders(), occurrenceStates: store.occurrenceStates(), timers: timerEntries(), now: now(),
-            calendar: store.calendar, alarmsAvailable: alarmAccess == .allowed))
+    /// The reminders and what's happened to them, decoded on a background thread, once for the whole replan.
+    private struct Snapshot: Sendable {
+        var reminders: [ReminderSpec]
+        var states: [OccurrenceState]
+    }
+
+    private func snapshot() async -> Snapshot {
+        let raw = store.rawSnapshot()
+        return await Task.detached(priority: .userInitiated) {
+            let decoded = raw.decoded()
+            return Snapshot(reminders: decoded.reminders, states: decoded.states)
+        }.value
+    }
+
+    /// Worked out on a background thread, so a replan after every change never holds up the screen.
+    private func makePlan(_ data: Snapshot) async -> PlanResult {
+        let input = PlannerInput(
+            reminders: data.reminders, occurrenceStates: data.states, timers: timerEntries(), now: now(),
+            calendar: store.calendar, alarmsAvailable: alarmAccess == .allowed)
+        return await Task.detached(priority: .userInitiated) { AlertPlanner.plan(input) }.value
     }
 
     private func replan(rebuild: Bool) async {
         applyChecklistTicks()
-        await refreshAlarmAccess()
-        var plan = makePlan()
+        var data = await snapshot()
+        await refreshAlarmAccess(data.reminders)
+        var plan = await makePlan(data)
         // The permission question can stay up for a while, and the alerts it held back may have gone by.
         if await refreshAccess(wantsToAlert: !plan.alerts.isEmpty) {
-            plan = makePlan()
+            data = await snapshot()
+            plan = await makePlan(data)
         }
         lastPlan = plan
         refreshLocationAccess(plan)
 
         let refused = await applyAlarms(plan)
         refusedAlarmCount = refused.count
-        let notes = Dictionary(store.reminders().map { ($0.id, $0.notes) }, uniquingKeysWith: { first, _ in first })
+        let notes = Dictionary(data.reminders.map { ($0.id, $0.notes) }, uniquingKeysWith: { first, _ in first })
         let requests = (plan.alerts.filter { $0.delivery == .notification } + refused)
             .flatMap { NotificationBuilder.requests(for: $0, calendar: store.calendar, notes: { notes[$0] }) }
         let wanted = Set(requests.map(\.identifier))
@@ -224,7 +242,7 @@ final class AlertCoordinator {
                 lastNotificationProblem = error.localizedDescription
             }
         }
-        refreshUpNext()
+        await refreshUpNext(data)
         scheduleBackgroundRefresh()
         showRingingAlarms()
     }
@@ -235,16 +253,25 @@ final class AlertCoordinator {
         }
     }
 
-    private static let upNextHorizon: TimeInterval = 48 * 3_600
-    private static let upNextMinimum = 8
+    private nonisolated static let upNextHorizon: TimeInterval = 48 * 3_600
+    private nonisolated static let upNextMinimum = 8
     /// Keeps the file small, since the widget reads it on every reload.
-    private static let upNextLimit = 50
+    private nonisolated static let upNextLimit = 50
 
     /// Only when it's changed, because iOS rations how often a widget can reload.
-    private func refreshUpNext() {
+    private func refreshUpNext(_ data: Snapshot) async {
         let moment = now()
-        let groups = ReminderList.groups(
-            reminders: store.reminders(), states: store.occurrenceStates(), now: moment, calendar: store.calendar)
+        let calendar = store.calendar
+        let snapshot = await Task.detached(priority: .userInitiated) {
+            Self.upNext(data, now: moment, calendar: calendar)
+        }.value
+        guard snapshot != lastUpNext else { return }
+        lastUpNext = snapshot
+        publishUpNext(snapshot)
+    }
+
+    private nonisolated static func upNext(_ data: Snapshot, now moment: Date, calendar: Calendar) -> UpNextSnapshot {
+        let groups = ReminderList.groups(reminders: data.reminders, states: data.states, now: moment, calendar: calendar)
         let rows = groups.filter { $0.section == .today || $0.section == .upcoming }.flatMap(\.rows)
         // The widget drops each item as it passes and can't ask for more until the app runs again, which may not be
         // for a day or so. So it gets everything in the next two days, and a few beyond that for a quiet spell.
@@ -256,10 +283,7 @@ final class AlertCoordinator {
                 isAlarm: row.reminder.alertStyle == .alarm)
         }.prefix(Self.upNextLimit)
         let due = groups.first { $0.section == .due }?.rows.count ?? 0
-        let snapshot = UpNextSnapshot(items: Array(items), dueCount: due)
-        guard snapshot != lastUpNext else { return }
-        lastUpNext = snapshot
-        publishUpNext(snapshot)
+        return UpNextSnapshot(items: Array(items), dueCount: due)
     }
 
     /// Makes what AlarmKit holds match the plan, and returns the alarms it wouldn't take, so they can go out as
@@ -330,9 +354,9 @@ final class AlertCoordinator {
     }
 
     /// Asked when the first alarm-style reminder needs it, like notifications.
-    private func refreshAlarmAccess() async {
+    private func refreshAlarmAccess(_ reminders: [ReminderSpec]) async {
         var access = alarms.access
-        if access == .notDetermined, asksForPermission, store.reminders().contains(where: wantsAlarm) {
+        if access == .notDetermined, asksForPermission, reminders.contains(where: wantsAlarm) {
             access = await alarms.requestAccess()
         }
         alarmAccess = access

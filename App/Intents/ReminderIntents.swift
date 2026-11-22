@@ -242,7 +242,7 @@ final class ShortcutNamesUpdater {
 }
 
 struct NudgeShortcuts: AppShortcutsProvider {
-    static var shortcutTileColor: ShortcutTileColor { .orange }
+    static var shortcutTileColor: ShortcutTileColor { .orange } // Matches Theme.Palette.timer; Shortcuts takes only its own colours.
 
     @AppShortcutsBuilder static var appShortcuts: [AppShortcut] {
         AppShortcut(

@@ -66,8 +66,8 @@ struct PlacePickerView: View {
                 Map(position: .constant(.region(region(center: center, radius: place.radius)))) {
                     Marker(place.placeName, coordinate: center)
                     MapCircle(center: center, radius: place.radius)
-                        .foregroundStyle(Color.accentColor.opacity(0.2))
-                        .stroke(Color.accentColor, lineWidth: 1)
+                        .foregroundStyle(Theme.Fill.accentWash)
+                        .stroke(Theme.Palette.accent, lineWidth: 1)
                 }
                 .frame(height: 200)
                 .allowsHitTesting(false)

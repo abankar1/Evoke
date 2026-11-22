@@ -17,20 +17,20 @@ struct SuperSizeTimerView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Theme.Palette.stage.ignoresSafeArea()
             if let item = items.first {
                 TimelineView(.periodic(from: .now, by: 0.25)) { context in
                     content(item, display: TimerDisplay(kind: item.spec.kind, run: item.run, at: context.date))
                 }
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.Palette.onStage)
         .overlay(alignment: .topLeading) {
             Button("Close", systemImage: "xmark") { dismiss() }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.circle)
-                .tint(.white)
+                .tint(Theme.Palette.onStage)
                 .padding()
         }
         .statusBarHidden()
@@ -53,18 +53,18 @@ struct SuperSizeTimerView: View {
         VStack(spacing: 8) {
             Text(display.stepLabel ?? (item.spec.title.isEmpty ? "Timer" : item.spec.title))
                 .font(.title)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Theme.Palette.onStageSecondary)
                 .lineLimit(1)
             Text(verbatim: TimerMath.clock(display.seconds))
                 .font(.system(size: 300, weight: .bold, design: .rounded).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.1)
-                .foregroundStyle(display.phase == .finished ? .orange : .white)
+                .foregroundStyle(display.phase == .finished ? Theme.Palette.attention : Theme.Palette.onStage)
                 .accessibilityLabel(display.phase == .finished ? "Time's up" : TimerMath.clock(display.seconds))
                 .accessibilityAddTraits(.updatesFrequently)
             Text(caption(item, display: display))
                 .font(.title3)
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Theme.Palette.onStageSecondary)
             HStack(spacing: 16) {
                 primaryButton(item, display: display)
                 if display.phase == .finished {
@@ -76,7 +76,7 @@ struct SuperSizeTimerView: View {
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .tint(.white)
+            .tint(Theme.Palette.onStage)
             .padding(.top, 12)
         }
         .padding()

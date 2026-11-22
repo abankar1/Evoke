@@ -22,6 +22,7 @@ struct ShiftButtons: View {
 
     private func button(_ shift: ReminderActions.Shift) -> some View {
         Button {
+            Haptics.step()
             onShift(shift)
         } label: {
             Text(Self.title(shift))
@@ -87,6 +88,11 @@ struct NextAlertPicker: View {
 
 /// Felt as well as seen: a firm tap for finishing something, and a lighter one for bringing it back.
 enum Haptics {
+    /// A small tap for each step of the hour and day buttons.
+    @MainActor static func step() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
     @MainActor static func done() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }

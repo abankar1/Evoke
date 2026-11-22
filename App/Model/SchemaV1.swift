@@ -24,7 +24,7 @@ enum SchemaV1: VersionedSchema {
         }
 
         var spec: ReminderSpec {
-            get { SpecCoding.decode(specData) ?? ReminderSpec(id: uuid, title: title) }
+            get { Self.decodeSpec(specData, id: uuid, title: title) }
             set {
                 uuid = newValue.id
                 title = newValue.title
@@ -32,6 +32,11 @@ enum SchemaV1: VersionedSchema {
                 categoryID = newValue.categoryID
                 specData = SpecCoding.encode(newValue)
             }
+        }
+
+        /// The spec in `data`, or a bare one if it can't be read. Safe off the main thread.
+        nonisolated static func decodeSpec(_ data: Data, id: UUID, title: String) -> ReminderSpec {
+            SpecCoding.decode(data) ?? ReminderSpec(id: id, title: title)
         }
     }
 
@@ -46,15 +51,18 @@ enum SchemaV1: VersionedSchema {
         }
 
         var spec: CategorySpec {
-            get {
-                SpecCoding.decode(specData)
-                    ?? CategorySpec(id: uuid, name: "Category", colorHex: CategoryStyle.defaultColor, symbolName: CategoryStyle.defaultSymbol)
-            }
+            get { Self.decodeSpec(specData, id: uuid) }
             set {
                 uuid = newValue.id
                 sortOrder = newValue.sortOrder
                 specData = SpecCoding.encode(newValue)
             }
+        }
+
+        /// The spec in `data`, or a plain one if it can't be read. Safe off the main thread.
+        nonisolated static func decodeSpec(_ data: Data, id: UUID) -> CategorySpec {
+            SpecCoding.decode(data)
+                ?? CategorySpec(id: id, name: "Category", colorHex: CategoryStyle.defaultColor, symbolName: CategoryStyle.defaultSymbol)
         }
     }
 
@@ -98,15 +106,18 @@ enum SchemaV1: VersionedSchema {
         }
 
         var state: OccurrenceState {
-            get {
-                SpecCoding.decode(stateData)
-                    ?? OccurrenceState(reminderID: reminderID, occurrence: LocalDateTime(year: 2000, month: 1, day: 1))
-            }
+            get { Self.decodeState(stateData, reminderID: reminderID) }
             set {
                 reminderID = newValue.reminderID
                 occurrenceKey = newValue.occurrence.description
                 stateData = SpecCoding.encode(newValue)
             }
+        }
+
+        /// The state in `data`, or an empty one if it can't be read. Safe off the main thread.
+        nonisolated static func decodeState(_ data: Data, reminderID: UUID) -> OccurrenceState {
+            SpecCoding.decode(data)
+                ?? OccurrenceState(reminderID: reminderID, occurrence: LocalDateTime(year: 2000, month: 1, day: 1))
         }
     }
 }

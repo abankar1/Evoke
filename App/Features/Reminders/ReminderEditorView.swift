@@ -12,6 +12,8 @@ struct ReminderEditorView: View {
 
     let spec: ReminderSpec
     let isNew: Bool
+    /// Whether it offers to move the next alert. Not when it's opened from Done, where that would be about another one.
+    let offersMove: Bool
 
     @State private var draft: ReminderDraft
     @State private var showsMoreOptions: Bool
@@ -26,9 +28,10 @@ struct ReminderEditorView: View {
 
     private let alarmTip = AlarmStyleTip()
 
-    init(spec: ReminderSpec, isNew: Bool) {
+    init(spec: ReminderSpec, isNew: Bool, offersMove: Bool = true) {
         self.spec = spec
         self.isNew = isNew
+        self.offersMove = offersMove
         var draft = ReminderDraft(spec: spec, calendar: Calendar.reminders())
         if isNew { draft.hasTime = true }
         _draft = State(initialValue: draft)
@@ -56,13 +59,6 @@ struct ReminderEditorView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
-                if !isNew {
-                    ToolbarItem(placement: .secondaryAction) {
-                        ShareLink(
-                            item: ReminderShareItem(spec: draft.applied(to: spec, calendar: store.calendar), categoryName: categoryName),
-                            preview: SharePreview(draft.title))
-                    }
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(!canSave)
@@ -71,8 +67,8 @@ struct ReminderEditorView: View {
             .onAppear {
                 if isNew && draft.title.isEmpty { isTitleFocused = true }
                 if canDelay, moveRange == nil {
+                    // Nothing is picked until the buttons or the picker are touched, so Save leaves the time alone.
                     moveRange = coordinator.moveRange(spec.id)
-                    pickedNext = moveRange?.current
                 }
             }
         }
@@ -80,7 +76,7 @@ struct ReminderEditorView: View {
 
     /// Only for a saved reminder with a time still to deal with.
     private var canDelay: Bool {
-        guard !isNew, !spec.isCompleted, case .time = spec.trigger else { return false }
+        guard !isNew, offersMove, !spec.isCompleted, case .time = spec.trigger else { return false }
         return true
     }
 
@@ -235,10 +231,6 @@ struct ReminderEditorView: View {
         LocalDateTime(draft.when, calendar: store.calendar)
     }
 
-    private var categoryName: String? {
-        categoryItems.map(\.spec).first { $0.id == draft.categoryID }?.name
-    }
-
     private var canSave: Bool {
         !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (draft.timing != .place || draft.place != nil)
     }
@@ -311,7 +303,7 @@ private struct NotesEditor: View {
                     notes = NotesChecklist.toggleItem(at: index, in: notes)
                 } label: {
                     Image(systemName: item.isChecked ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(item.isChecked ? Color.accentColor : .secondary)
+                        .foregroundStyle(item.isChecked ? Theme.Palette.accent : .secondary)
                 }
                 .buttonStyle(.borderless)
                 // Named for its item, or VoiceOver reads the same words on every row.

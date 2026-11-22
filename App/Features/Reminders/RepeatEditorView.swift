@@ -245,7 +245,7 @@ private struct WeekdayPicker: View {
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, minHeight: 36)
-                .background(isOn ? Color.accentColor : Color.secondary.opacity(0.15), in: .circle)
+                .background(isOn ? Theme.Palette.accent : Theme.Fill.chip, in: .circle)
                 .foregroundStyle(isOn ? .white : .primary)
                 .accessibilityLabel(fullNames[day.rawValue - 1])
                 .accessibilityAddTraits(isOn ? .isSelected : [])

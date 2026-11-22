@@ -62,8 +62,18 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Tap **+1 Day**, then **+1 Hour**, then swipe the pop-up away. | The picker moves with each tap, and the minus buttons come alive. Swiping away changes nothing. |
 | Do it again and tap **Done**. | The reminder shows as snoozed until that time. |
 | Open a daily reminder that's still to come. | **+1 Day** is greyed out, since tomorrow already has one, and it isn't offered in the swipe or the menu. |
-| Tap a reminder still to come, due at 17:00, at 14:00. | The same short pop-up opens, set to 17:00. −1 Hour makes it 16:00, and **Done** saves it. It then only goes off at 16:00, not at 17:00 as well. **Edit Reminder** opens the full editor. |
+| Tap a reminder still to come, due at 17:00, at 14:00. | The same short pop-up opens, set to 17:00. −1 Hour makes it 16:00 and the button turns to **Save**, which saves it. **Done**, with the time left alone, marks it done. It then only goes off at 16:00, not at 17:00 as well. **Edit Reminder** opens the full editor. |
 | In the full editor, tap +1 Day twice under **Move**, then **Save**. Open the editor again. | The editor stays open while you tap, and **Next Alert** moves a day each time. After saving, the list shows the new time, and so does **Next Alert** when you open it again. **Cancel** instead leaves it where it was. |
+| Tap a reminder's circle to mark it done. | A firm tap. The row ticks, tips back and fades away, then moves to Done (or to its next time if it repeats). With Reduce Motion on, it just moves. |
+| Tap **Done** in a reminder's pop-up without changing the time. | The pop-up slides away, then the row ticks and falls away the same way. |
+| Open a reminder under Done in the editor, wait a minute or two, then tap **Save** without changing anything. | Its time in the list is the same as before. There's no **Move** section when it's opened from Done. |
+| Mark a reminder done with several below it, then reopen one under Done. | The rows around it slide smoothly into their new places, with no jump. |
+| With **All** showing, tap the tick on a reminder under Done. | A light tap. The tick empties and the row lifts up and fades, then the reminder goes back to its place, rising into it if that part of the list is on screen. |
+| Tap **Quick reminder**, type something, then swipe down anywhere. Again, and tap anywhere outside the panel, the header included. | The field grows into one glass panel with the times inside it. Either way it closes without adding a reminder, and nothing behind it scrolls or opens. The time buttons still add one. |
+| With 30 or more reminders, tap **Quick reminder** and put it away a few times, then flip **Show Quick Reminder Toolbar** in Settings a few times. | The toolbar and the switch move the moment they're touched, with no pause before the animation. |
+| Open a reminder's pop-up. | The row reads **Remind at**, then the time, then the date (Today, Tomorrow or the date), both chips the same size. |
+| Settings > **Quick Reminder Toolbar**: turn **Show Quick Reminder Toolbar** off, then on. **Reset Settings**. | Off hides This evening and Tomorrow below it, and the note says the toolbar is hidden and takes the field and its tip off the Reminders screen; on brings them back. Reset asks first, then puts every setting, the filter and the quick timers back; reminders, timers and backups stay. |
+| In the pop-up, tap +1 Hour and +1 Day a few times, then **Done**. Open the calendar on the date and pick a few days. | A small tap for each button, a firm one for **Done**, and a light tick for each day picked, like the time wheels give. |
 | Swipe a reminder left. | **+1 Hour** and **+1 Day** sit next to Delete. |
 | Touch and hold a reminder. | **1 Hour Later** and **1 Day Later** are at the top of the menu. |
 | Tap a reminder's circle or swipe it right. | A buzz as it's marked done, and a lighter one when it's reopened. |
@@ -84,9 +94,9 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Say "Add a reminder in Nudge", and "Start a timer in Nudge". | Siri asks what it needs and does it. |
 | Open the Shortcuts app and search for Nudge. | Four actions are there. |
 | Settings > Import from Reminders. | Your reminders are listed, and the ones you import keep their dates and repeats. Apple's app is unchanged. |
-| Touch and hold a reminder and tap Share, then send it to yourself. | You get text and a `.nudge` file. Opening the file offers to add the reminder. |
+| Touch and hold a reminder, and open one in the editor. | There's no Share anywhere: not in the menu, and not in the editor's toolbar. |
 | Settings > Backups > Back Up Now, delete a reminder, then restore. | The reminder comes back. |
-| Settings > Backups > Back Up Now. | A ring turns around the icon for a moment, then the new backup appears at the top of the list under Restore. There is no **Also Save To**. |
+| Settings > Backups > Back Up Now. | The icon shrinks and a ring turns around it for a moment, then the new backup appears at the top of the list under Restore. There is no **Also Save To**. |
 | Add the Up Next widget to the Home Screen and the Lock Screen. | It shows what's coming and how many are due. |
 | If you have an Apple Watch, let a reminder go off. | The notification and its buttons appear on the Watch. |
 | Turn on VoiceOver and go through the main screens. | Everything is read out sensibly and can be used. |

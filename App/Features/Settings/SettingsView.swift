@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @State private var confirmsReset = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -37,18 +38,7 @@ struct SettingsView: View {
                 } header: {
                     Text("New Reminders")
                 }
-                Section {
-                    Picker("Morning", selection: $settings.morningHour) {
-                        ForEach(5...11, id: \.self) { Text(hourName($0)).tag($0) }
-                    }
-                    Picker("Evening", selection: $settings.eveningHour) {
-                        ForEach(16...22, id: \.self) { Text(hourName($0)).tag($0) }
-                    }
-                } header: {
-                    Text("Quick Times")
-                } footer: {
-                    Text("Used by “This evening” and “Tomorrow” when adding a reminder.")
-                }
+                QuickReminderToolbarSection()
                 Section("About") {
                     NavigationLink("Help") {
                         HelpView()
@@ -57,6 +47,11 @@ struct SettingsView: View {
                         PrivacyPolicyView()
                     }
                     LabeledContent("Version", value: version)
+                }
+                Section {
+                    Button("Reset Settings", role: .destructive) { confirmsReset = true }
+                } footer: {
+                    Text("Reset puts these settings, the Reminders filter and the quick timers back as they were. Your reminders, timers and backups stay.")
                 }
                 #if DEBUG
                 Section("Diagnostics") {
@@ -70,12 +65,13 @@ struct SettingsView: View {
                 #endif
             }
             .navigationTitle("Settings")
+            .confirmationDialog("Reset all settings?", isPresented: $confirmsReset, titleVisibility: .visible) {
+                Button("Reset Settings", role: .destructive) {
+                    withAnimation { settings.resetToDefaults() }
+                }
+            }
             .glassBars()
         }
-    }
-
-    private func hourName(_ hour: Int) -> String {
-        Calendar.current.date(from: DateComponents(hour: hour))?.formatted(date: .omitted, time: .shortened) ?? "\(hour):00"
     }
 
     private var version: String {
@@ -83,5 +79,39 @@ struct SettingsView: View {
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "\(short) (\(build))"
+    }
+}
+
+/// The quick reminder toolbar's settings. A view of its own, so turning the toolbar on or off redraws just this.
+private struct QuickReminderToolbarSection: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            Toggle("Show Quick Reminder Toolbar", isOn: $settings.showsQuickReminder.animation())
+            // Its times, named as its buttons are, and only while it's there to use them.
+            if settings.showsQuickReminder {
+                Picker("This evening", selection: $settings.eveningHour) {
+                    ForEach(16...22, id: \.self) { Text(Self.hourName($0)).tag($0) }
+                }
+                Picker("Tomorrow", selection: $settings.morningHour) {
+                    ForEach(5...11, id: \.self) { Text(Self.hourName($0)).tag($0) }
+                }
+            }
+        } header: {
+            Text("Quick Reminder Toolbar")
+        } footer: {
+            if settings.showsQuickReminder {
+                Text("Quick Reminder Toolbar is shown on the Reminders screen. Its “This evening” and “Tomorrow” buttons add a reminder at these times.")
+            } else {
+                Text("Quick Reminder Toolbar is hidden from the Reminders screen. Tap + there to add a reminder.")
+            }
+        }
+    }
+
+    /// An hour of the day, written the way this device writes times.
+    private static func hourName(_ hour: Int) -> String {
+        Calendar.current.date(from: DateComponents(hour: hour))?.formatted(date: .omitted, time: .shortened) ?? "\(hour):00"
     }
 }

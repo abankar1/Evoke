@@ -84,7 +84,7 @@ private struct UpNextView: View {
                 if let dueText {
                     Text(dueText)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Theme.Palette.attention)
                 }
             }
             if entry.items.isEmpty {

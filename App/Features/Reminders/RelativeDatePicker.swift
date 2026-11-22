@@ -1,48 +1,62 @@
 import SwiftUI
 
-/// A date and time picker whose date reads Today, Yesterday or Tomorrow when it's one of those. The system's compact
-/// picker always shows the date itself, so the date here is a chip of our own that opens a calendar underneath, next
-/// to the system's time chip.
+/// A time and date picker whose date reads Today, Yesterday or Tomorrow when it's one of those. The system's compact
+/// picker always shows the date itself, so both chips here are our own: the time opens wheels underneath and the date
+/// a calendar. It reads "Remind at 14:22 Today".
 struct RelativeDatePicker: View {
     let title: String
     @Binding var selection: Date
     var range: ClosedRange<Date>? = nil
     var calendar: Calendar = .current
 
-    @State private var showsCalendar = false
+    /// Which chip is open, with its wheels or calendar showing underneath.
+    @State private var open: Part?
+
+    private enum Part { case time, date }
 
     var body: some View {
         VStack(spacing: 12) {
             HStack {
                 Text(title)
                 Spacer(minLength: 8)
-                Button {
-                    // The calendar opens under the row, where a keyboard left up from the title would cover it.
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                    withAnimation { showsCalendar.toggle() }
-                } label: {
-                    Text(Self.dayName(selection, calendar: calendar))
-                        .foregroundStyle(showsCalendar ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(Color(.tertiarySystemFill), in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(title) date")
-                .accessibilityValue(Self.dayName(selection, calendar: calendar))
-                .accessibilityHint(showsCalendar ? "Hides the calendar" : "Shows a calendar")
-                timePicker
-                    .labelsHidden()
-                    .fixedSize()
-                    .accessibilityLabel("\(title) time")
+                // Both chips are drawn the same way, so they always match in size and shade.
+                chip(.time, text: Self.timeName(selection, calendar: calendar), hint: "the time wheels")
+                    .monospacedDigit()
+                chip(.date, text: Self.dayName(selection, calendar: calendar), hint: "a calendar")
             }
-            if showsCalendar {
+            switch open {
+            case .time:
+                timePicker
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .transition(.opacity)
+            case .date:
                 datePicker
                     .datePickerStyle(.graphical)
                     .labelsHidden()
                     .transition(.opacity)
+            case nil:
+                EmptyView()
             }
         }
+        // A tick for each day picked in the calendar, like the wheels give for the time. Only while the calendar is
+        // open, so the hour and day buttons, which have their own tap, don't give two.
+        .sensoryFeedback(.selection, trigger: calendar.startOfDay(for: selection)) { _, _ in open == .date }
+    }
+
+    private func chip(_ part: Part, text: String, hint: String) -> some View {
+        Button {
+            // What opens goes under the row, where a keyboard left up from the title would cover it.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            withAnimation { open = open == part ? nil : part }
+        } label: {
+            Text(text)
+                .themeChip(isActive: open == part)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title) \(part == .time ? "time" : "date")")
+        .accessibilityValue(text)
+        .accessibilityHint(open == part ? "Hides \(hint)" : "Shows \(hint)")
     }
 
     @ViewBuilder private var timePicker: some View {
@@ -59,6 +73,14 @@ struct RelativeDatePicker: View {
         } else {
             DatePicker(title, selection: $selection, displayedComponents: .date)
         }
+    }
+
+    /// The time, written the way this device writes times.
+    static func timeName(_ date: Date, calendar: Calendar) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
     }
 
     /// Today, Yesterday or Tomorrow, or the date written out, such as "Nov 25, 2026".

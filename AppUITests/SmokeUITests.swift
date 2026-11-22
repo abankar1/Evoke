@@ -60,7 +60,7 @@ final class SmokeUITests: XCTestCase {
         field.tap()
         XCTAssertTrue(app.buttons["10 min"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Add a Reminder in Two Taps"].exists)
-        XCTAssertFalse(app.staticTexts["Finish or Share"].exists)
+        XCTAssertFalse(app.staticTexts["Finish or Snooze"].exists)
     }
 
     @MainActor

@@ -49,7 +49,7 @@ private struct ChecklistView: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: item.isChecked ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(item.isChecked ? Color.accentColor : .secondary)
+                                .foregroundStyle(item.isChecked ? Theme.Palette.accent : .secondary)
                             Text(item.text)
                                 .strikethrough(item.isChecked)
                                 .foregroundStyle(.primary)

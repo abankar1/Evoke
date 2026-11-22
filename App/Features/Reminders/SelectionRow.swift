@@ -26,7 +26,7 @@ struct SelectionRow: View {
                 Spacer()
                 if isSelected {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Theme.Palette.accent)
                 }
             }
             .contentShape(.rect)

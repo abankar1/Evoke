@@ -226,24 +226,13 @@ struct SharedFileTests {
     private let original = ReminderSpec(
         title: "Tea", notes: "- [ ] Milk", categoryID: UUID(), trigger: .time(TimeTrigger(start: LocalDateTime(year: 2030, month: 1, day: 2, hour: 9), recurrence: .daily)))
 
-    @Test func aFileRoundTripsWithoutItsCategory() throws {
-        let data = try ReminderShareItem(spec: original, categoryName: "Home").fileData
-        let envelope = try BackupCodec.decode(data)
-        #expect(envelope.kind == .share)
-        #expect(envelope.reminders.first?.title == "Tea")
-        #expect(envelope.reminders.first?.trigger == original.trigger)
-        #expect(envelope.reminders.first?.categoryID == nil)
-    }
-
-    @Test func theTextSaysWhatItIs() {
-        let text = ReminderShareItem(spec: original, categoryName: "Home").text
-        #expect(text.contains("Tea"))
-        #expect(text.contains("Category: Home"))
-        #expect(text.contains("☐ Milk"))
+    /// A reminder file as earlier versions of Nudge sent them.
+    static func file(_ spec: ReminderSpec) throws -> Data {
+        try BackupCodec.encode(BackupEnvelope(kind: .share, exportedAt: .now, reminders: [spec]))
     }
 
     @Test func openingAFileAddsANewCopyEachTime() throws {
-        let envelope = try BackupCodec.decode(try ReminderShareItem(spec: original, categoryName: nil).fileData)
+        let envelope = try BackupCodec.decode(try Self.file(original))
         store.addShared(envelope)
         store.addShared(envelope)
         let added = store.reminders()
@@ -256,7 +245,7 @@ struct SharedFileTests {
         var finished = original
         finished.isCompleted = true
         finished.completedAt = .now
-        let envelope = try BackupCodec.decode(try ReminderShareItem(spec: finished, categoryName: nil).fileData)
+        let envelope = try BackupCodec.decode(try Self.file(finished))
         #expect(store.addShared(envelope).first?.isCompleted == false)
     }
 }

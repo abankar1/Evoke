@@ -8,8 +8,8 @@ struct QuickAddTip: Tip {
 }
 
 struct SwipeToFinishTip: Tip {
-    var title: Text { Text("Finish or Share") }
-    var message: Text? { Text("Swipe right to mark a reminder done. Touch and hold it to snooze or share.") }
+    var title: Text { Text("Finish or Snooze") }
+    var message: Text? { Text("Swipe right to mark a reminder done. Touch and hold it to snooze or move it.") }
     var image: Image? { Image(systemName: "hand.draw") }
 }
 

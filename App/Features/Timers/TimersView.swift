@@ -200,7 +200,7 @@ private struct TimerRow: View {
                     Text(spec.title.isEmpty ? "Timer" : spec.title)
                     Text(subtitle(display))
                         .font(.subheadline)
-                        .foregroundStyle(display.phase == .finished ? .red : .secondary)
+                        .foregroundStyle(display.phase == .finished ? Theme.Palette.attention : .secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)

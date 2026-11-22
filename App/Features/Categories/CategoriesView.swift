@@ -87,7 +87,7 @@ private struct CategoryEditorView: View {
                                         if category.colorHex == hex {
                                             Image(systemName: "checkmark")
                                                 .font(.footnote.bold())
-                                                .foregroundStyle(.white)
+                                                .foregroundStyle(Theme.Palette.onColor)
                                         }
                                     }
                             }

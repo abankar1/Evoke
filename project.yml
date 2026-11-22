@@ -150,6 +150,7 @@ targets:
       - NotificationContent
       - path: Shared/AppGroup.swift
       - path: Shared/ChecklistTicks.swift
+      - path: Shared/Theme.swift
     dependencies:
       - package: ReminderCore
       # iOS needs this to open the extension. The code calls nothing in it, so importing it isn't enough.

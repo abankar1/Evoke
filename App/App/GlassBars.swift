@@ -13,7 +13,7 @@ extension TipView {
     /// A tip card floating on glass, like the tab bar, rather than a solid card.
     func glassTip() -> some View {
         tipBackground(.clear)
-            .floatingGlass(in: .rect(cornerRadius: 24))
+            .floatingGlass(in: .rect(cornerRadius: Theme.Radius.panel))
     }
 }
 
@@ -21,8 +21,8 @@ extension View {
     /// Glass that floats over the list: frosted underneath so what scrolls behind it doesn't fight with its text,
     /// and a soft shadow to lift it off the page.
     func floatingGlass(in shape: some Shape, interactive: Bool = false) -> some View {
-        background(.regularMaterial, in: shape)
+        background(Theme.Glass.material, in: shape)
             .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
-            .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+            .shadow(color: Theme.Glass.shadow, radius: Theme.Glass.shadowRadius, y: Theme.Glass.shadowOffset)
     }
 }
