@@ -13,6 +13,7 @@ struct RootView: View {
     @State private var sharedFile: BackupEnvelope?
     @State private var backupFile: BackupEnvelope?
     @State private var showsUnreadableFile = false
+    @State private var showsRestoreFailure = false
 
     var body: some View {
         TabView {
@@ -31,7 +32,12 @@ struct RootView: View {
             AlertPopupView(reference: reference)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { coordinator.activeWindow = windowID }
+            // Inactive is a window on its way in or out, or partly covered, and still counts as on screen.
+            switch phase {
+            case .active: coordinator.windowBecameActive(windowID)
+            case .background: coordinator.windowWentToBackground(windowID)
+            default: break
+            }
         }
         .onDisappear {
             coordinator.windowClosed(windowID)
@@ -44,10 +50,15 @@ struct RootView: View {
             Text(ShareFormatter.text(for: file.reminders[0], calendar: store.calendar, locale: .current))
         }
         .alert("Replace Everything With This Backup?", isPresented: isShowingBackupFile, presenting: backupFile) { file in
-            Button("Restore", role: .destructive) { backups.restore(file) }
+            Button("Restore", role: .destructive) { restore(file) }
             Button("Cancel", role: .cancel) {}
         } message: { file in
             Text("It has \(file.reminders.count) reminders and \(file.timers.count) timers. Your current ones are backed up first, so you can go back.")
+        }
+        .alert("Couldn't Restore That Backup", isPresented: $showsRestoreFailure) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your current reminders and timers couldn't be backed up first, so nothing was replaced. Check there's free space on this device, then try again.")
         }
         .alert("Couldn't Open That File", isPresented: $showsUnreadableFile) {
             Button("OK", role: .cancel) {}
@@ -60,13 +71,22 @@ struct RootView: View {
         "Add \"\(sharedFile?.reminders.first?.title ?? "Reminder")\"?"
     }
 
-    /// The pop-up, if it belongs to this window.
+    /// The pop-up, if it belongs to this window. Only one window owns it at a time, so two can never show it at once.
     private var popupHere: Binding<AlertReference?> {
         Binding {
-            let owner = coordinator.popupWindow
-            return owner == nil || owner == windowID ? coordinator.popup : nil
-        } set: {
-            coordinator.popup = $0
+            coordinator.popupWindow == windowID ? coordinator.popup : nil
+        } set: { popup in
+            // A window that's just lost the pop-up to another closes its sheet, and that mustn't clear it for both.
+            if popup != nil || coordinator.popupWindow == windowID { coordinator.popup = popup }
+        }
+    }
+
+    /// Restores an opened backup. If the current data can't be saved first, nothing is replaced and the user is told.
+    private func restore(_ file: BackupEnvelope) {
+        do {
+            try backups.replaceEverything(with: file)
+        } catch {
+            showsRestoreFailure = true
         }
     }
 

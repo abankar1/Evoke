@@ -132,13 +132,20 @@ final class BackupService {
 
     /// The name for a backup made now, numbered if one from this minute is already in `folder`. Writing replaces a
     /// file of the same name, and two restores in a minute would otherwise lose the data saved before the first.
+    /// The number is one past the highest already there, not the first one free: once pruning has removed the
+    /// minute's oldest copy, reusing its name would make the newest backup sort as the oldest and be pruned next.
     private func unusedName(in folder: URL) -> String {
-        var copy = 1
-        while true {
-            let name = BackupCodec.suggestedFileName(for: now(), calendar: store.calendar, copy: copy)
-            if !FileManager.default.fileExists(atPath: folder.appending(path: name).path(percentEncoded: false)) { return name }
-            copy += 1
+        let plain = BackupCodec.suggestedFileName(for: now(), calendar: store.calendar)
+        let stem = (plain as NSString).deletingPathExtension
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        let copies = names.filter { ($0 as NSString).pathExtension == BackupCodec.backupExtension }.compactMap { name -> Int? in
+            let other = (name as NSString).deletingPathExtension
+            if other == stem { return 1 }
+            guard other.hasPrefix(stem + " ") else { return nil }
+            return Int(other.dropFirst(stem.count + 1))
         }
+        guard let highest = copies.max() else { return plain }
+        return BackupCodec.suggestedFileName(for: now(), calendar: store.calendar, copy: highest + 1)
     }
 
     private func copyToChosenFolder(_ data: Data) {

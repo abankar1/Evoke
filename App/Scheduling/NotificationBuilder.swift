@@ -23,34 +23,44 @@ struct AlertReference: Hashable, Sendable, Identifiable {
     init?(userInfo: [AnyHashable: Any]) {
         guard let text = userInfo[Self.reminderKey] as? String, let id = UUID(uuidString: text) else { return nil }
         reminderID = id
-        if let parts = userInfo[Self.occurrenceKey] as? [Int], parts.count == 5 {
-            occurrence = LocalDateTime(year: parts[0], month: parts[1], day: parts[2], hour: parts[3], minute: parts[4])
-        }
+        occurrence = (userInfo[Self.occurrenceKey] as? [Int]).flatMap(Self.occurrence(from:))
     }
 
     /// The same thing as a single string, for an intent's parameter.
     var token: String {
         guard let occurrence else { return reminderID.uuidString }
-        let parts = [occurrence.year, occurrence.month, occurrence.day, occurrence.hour, occurrence.minute]
-        return ([reminderID.uuidString] + parts.map(String.init)).joined(separator: ",")
+        return ([reminderID.uuidString] + Self.numbers(for: occurrence).map(String.init)).joined(separator: ",")
     }
 
     init?(token: String) {
         let parts = token.split(separator: ",").map(String.init)
         guard let first = parts.first, let id = UUID(uuidString: first) else { return nil }
         reminderID = id
-        let numbers = parts.dropFirst().compactMap(Int.init)
-        if numbers.count == 5 {
-            occurrence = LocalDateTime(year: numbers[0], month: numbers[1], day: numbers[2], hour: numbers[3], minute: numbers[4])
-        }
+        occurrence = Self.occurrence(from: parts.dropFirst().compactMap(Int.init))
     }
 
     var userInfo: [String: Any] {
         var info: [String: Any] = [Self.reminderKey: reminderID.uuidString]
         if let occurrence {
-            info[Self.occurrenceKey] = [occurrence.year, occurrence.month, occurrence.day, occurrence.hour, occurrence.minute]
+            info[Self.occurrenceKey] = Self.numbers(for: occurrence)
         }
         return info
+    }
+
+    /// Year, month, day, hour and minute, then a 1 for the second time through an hour the clocks repeat. Without
+    /// it, Done on the second 1:00's alert would finish the first 1:00 instead. The 1 is only added when it's needed,
+    /// so every other occurrence is written as it always was.
+    private static func numbers(for occurrence: LocalDateTime) -> [Int] {
+        let parts = [occurrence.year, occurrence.month, occurrence.day, occurrence.hour, occurrence.minute]
+        return occurrence.isSecondInstance ? parts + [1] : parts
+    }
+
+    /// Reads both forms, since notifications and alarms set before the flag was carried have only five numbers.
+    private static func occurrence(from numbers: [Int]) -> LocalDateTime? {
+        guard numbers.count == 5 || numbers.count == 6 else { return nil }
+        return LocalDateTime(
+            year: numbers[0], month: numbers[1], day: numbers[2], hour: numbers[3], minute: numbers[4],
+            isSecondInstance: numbers.count == 6 && numbers[5] == 1)
     }
 }
 

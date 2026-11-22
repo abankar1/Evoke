@@ -637,6 +637,32 @@ struct AlertCoordinatorTests {
         #expect(AlertReference(userInfo: reference.userInfo) == reference)
     }
 
+    /// The second 1:00 on the night the clocks go back has to come back as the second, or Done and Snooze on its alert
+    /// would act on the first.
+    @Test func theSecondRunThroughARepeatedHourSurvivesTheRoundTrip() throws {
+        let first = LocalDateTime(year: 2030, month: 10, day: 27, hour: 1, minute: 30)
+        var second = first
+        second.isSecondInstance = true
+        for occurrence in [first, second] {
+            let reference = AlertReference(reminderID: UUID(), occurrence: occurrence)
+            #expect(AlertReference(userInfo: reference.userInfo) == reference)
+            #expect(AlertReference(token: reference.token) == reference)
+        }
+        let id = UUID()
+        #expect(AlertReference(reminderID: id, occurrence: first).token != AlertReference(reminderID: id, occurrence: second).token)
+    }
+
+    /// Notifications and alarms set by an earlier version still have five numbers, and must read as they always did.
+    @Test func olderReferencesWithFiveNumbersStillRead() throws {
+        let id = UUID()
+        let expected = AlertReference(reminderID: id, occurrence: LocalDateTime(year: 2030, month: 6, day: 10, hour: 9, minute: 5))
+        #expect(AlertReference(userInfo: ["reminderID": id.uuidString, "occurrence": [2030, 6, 10, 9, 5]]) == expected)
+        #expect(AlertReference(token: "\(id.uuidString),2030,6,10,9,5") == expected)
+        // And a first-time occurrence is still written that way, so nothing already set needs replacing.
+        #expect(expected.token == "\(id.uuidString),2030,6,10,9,5")
+        #expect(expected.userInfo["occurrence"] as? [Int] == [2030, 6, 10, 9, 5])
+    }
+
     @Test func userInfoFromElsewhereIsIgnored() {
         #expect(AlertReference(userInfo: ["reminderID": "nonsense"]) == nil)
         #expect(AlertReference(userInfo: [:]) == nil)
@@ -706,14 +732,85 @@ struct AlertCoordinatorTests {
         await started()
         let first = UUID()
         let second = UUID()
-        coordinator.activeWindow = first
+        coordinator.windowBecameActive(first)
         coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
         #expect(coordinator.popupWindow == first)
-        coordinator.activeWindow = second
+        coordinator.windowBecameActive(second)
         coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
         #expect(coordinator.popupWindow == first)
         coordinator.windowClosed(first)
         #expect(coordinator.popupWindow == second)
+    }
+
+    @Test func aWindowInTheBackgroundHandsThePopUpToOneStillOnScreen() async {
+        await started()
+        let first = UUID()
+        let second = UUID()
+        coordinator.windowBecameActive(first)
+        coordinator.windowBecameActive(second)
+        coordinator.windowWentToBackground(second)
+        // The window that went away isn't the one in front any more, even though it was the last to come forward.
+        coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
+        #expect(coordinator.popupWindow == first)
+        coordinator.windowBecameActive(second)
+        coordinator.windowWentToBackground(first)
+        #expect(coordinator.popupWindow == second)
+    }
+
+    /// The iPhone case: one window, which keeps the pop-up while the app is away and has it again on return.
+    @Test func aLoneWindowKeepsItsPopUpWhileInTheBackground() async {
+        await started()
+        let window = UUID()
+        coordinator.windowBecameActive(window)
+        coordinator.windowWentToBackground(window)
+        let reference = AlertReference(reminderID: UUID(), occurrence: nil)
+        coordinator.popup = reference
+        #expect(coordinator.popupWindow == window)
+        coordinator.windowBecameActive(window)
+        #expect(coordinator.popupWindow == window)
+        #expect(coordinator.popup == reference)
+    }
+
+    @Test func aPopUpThatOpensBeforeAnyWindowGoesToTheFirstToComeForward() async {
+        await started()
+        coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
+        #expect(coordinator.popupWindow == nil)
+        let first = UUID()
+        coordinator.windowBecameActive(first)
+        #expect(coordinator.popupWindow == first)
+        // Another window coming forward later doesn't take it as well.
+        coordinator.windowBecameActive(UUID())
+        #expect(coordinator.popupWindow == first)
+    }
+
+    @Test func closingThePopUpsWindowNeverLeavesItWithNoOwnerWhileOthersAreOpen() async {
+        await started()
+        let first = UUID()
+        let second = UUID()
+        let third = UUID()
+        coordinator.windowBecameActive(first)
+        coordinator.windowBecameActive(second)
+        coordinator.windowBecameActive(third)
+        coordinator.windowWentToBackground(second)
+        coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
+        #expect(coordinator.popupWindow == third)
+        // Goes to the window on screen, not the one more recently in front that's now in the background.
+        coordinator.windowClosed(third)
+        #expect(coordinator.popupWindow == first)
+        coordinator.windowClosed(first)
+        #expect(coordinator.popupWindow == second)
+        // A window in the background was all that was left, so the next one to come forward takes it.
+        coordinator.windowBecameActive(first)
+        #expect(coordinator.popupWindow == first)
+    }
+
+    @Test func closingThePopUpClearsItsWindow() async {
+        await started()
+        let window = UUID()
+        coordinator.windowBecameActive(window)
+        coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
+        coordinator.popup = nil
+        #expect(coordinator.popupWindow == nil)
     }
 
     @Test func swipingOneAwayChangesNothing() async {
