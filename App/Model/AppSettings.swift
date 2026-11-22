@@ -39,6 +39,11 @@ final class AppSettings {
         didSet { defaults.set(reminderCategoryFilter?.uuidString, forKey: "reminderCategoryFilter") }
     }
 
+    /// Whether the Quick reminder field sits at the bottom of the Reminders screen.
+    var showsQuickReminder: Bool {
+        didSet { defaults.set(showsQuickReminder, forKey: "showsQuickReminder") }
+    }
+
     /// The buttons under Quick Timer, in order.
     var quickTimers: [QuickTimerPreset] {
         didSet { defaults.set(try? JSONEncoder().encode(quickTimers), forKey: "quickTimers") }
@@ -76,6 +81,7 @@ final class AppSettings {
             "morningHour": 9,
             "eveningHour": 18,
             "autoBackupEnabled": true,
+            "showsQuickReminder": true,
         ])
         defaultSoundID = defaults.string(forKey: "defaultSoundID") ?? SoundID.appDefault
         defaultAlertStyle = AlertStyle(rawValue: defaults.string(forKey: "defaultAlertStyle") ?? "") ?? .notification
@@ -88,8 +94,29 @@ final class AppSettings {
         defaults.removeObject(forKey: "backupFolderBookmark")
         reminderListShow = ReminderList.Show(rawValue: defaults.string(forKey: "reminderListShow") ?? "") ?? .all
         reminderCategoryFilter = defaults.string(forKey: "reminderCategoryFilter").flatMap(UUID.init(uuidString:))
+        showsQuickReminder = defaults.bool(forKey: "showsQuickReminder")
         quickTimers = defaults.data(forKey: "quickTimers")
             .flatMap { try? JSONDecoder().decode([QuickTimerPreset].self, from: $0) } ?? QuickTimerPreset.defaults
+    }
+
+    /// Everything in Settings back as it was when Nudge was installed, along with the Reminders filter and the quick
+    /// timers. Reminders, timers and backups aren't settings, so they stay, as does what the scheduler keeps track of.
+    func resetToDefaults() {
+        for key in ["defaultSoundID", "defaultAlertStyle", "defaultSnoozeMinutes", "morningHour", "eveningHour",
+                    "autoBackupEnabled", "showsQuickReminder", "reminderListShow", "reminderCategoryFilter", "quickTimers"] {
+            defaults.removeObject(forKey: key)
+        }
+        // With the stored values gone, the registered defaults show through again.
+        defaultSoundID = defaults.string(forKey: "defaultSoundID") ?? SoundID.appDefault
+        defaultAlertStyle = AlertStyle(rawValue: defaults.string(forKey: "defaultAlertStyle") ?? "") ?? .notification
+        defaultSnoozeMinutes = defaults.integer(forKey: "defaultSnoozeMinutes")
+        morningHour = defaults.integer(forKey: "morningHour")
+        eveningHour = defaults.integer(forKey: "eveningHour")
+        autoBackupEnabled = defaults.bool(forKey: "autoBackupEnabled")
+        showsQuickReminder = defaults.bool(forKey: "showsQuickReminder")
+        reminderListShow = .all
+        reminderCategoryFilter = nil
+        quickTimers = QuickTimerPreset.defaults
     }
 
     func newReminder(title: String = "", start: LocalDateTime? = nil) -> ReminderSpec {

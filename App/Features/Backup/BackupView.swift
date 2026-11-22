@@ -113,6 +113,9 @@ private struct BackupIcon: View {
 
     var body: some View {
         Image(systemName: "externaldrive.badge.plus")
+            // Smaller while the ring turns, so the ring has room around it.
+            .scaleEffect(isSpinning ? 0.7 : 1)
+            .animation(.spring(duration: 0.3), value: isSpinning)
             .overlay {
                 Circle()
                     .trim(from: 0, to: 0.7)
