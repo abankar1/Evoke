@@ -85,40 +85,62 @@ struct SettingsView: View {
 /// The quick reminder toolbar's settings. A view of its own, so turning the toolbar on or off redraws just this.
 private struct QuickReminderToolbarSection: View {
     @Environment(AppSettings.self) private var settings
-    /// Whether the times are listed. It follows the switch a moment later, so the note under the section changes
-    /// first and the rows then slide in or out.
-    @State private var showsTimes: Bool?
+    /// The switch as shown. It moves at once, the screen follows, and only then is the setting saved and the
+    /// Reminders screen changed, so nothing behind it holds up the animation.
+    @State private var isOn = true
+    /// Whether the times are listed. It follows the switch a moment later, once the note has changed.
+    @State private var showsTimes = true
+    @State private var hasAppeared = false
 
     var body: some View {
         @Bindable var settings = settings
         Section {
-            Toggle("Show Quick Reminder Toolbar", isOn: $settings.showsQuickReminder)
-                .onAppear { showsTimes = settings.showsQuickReminder }
-                .onChange(of: settings.showsQuickReminder) { _, shows in
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(250))
-                        // Unless it's been switched back meanwhile.
-                        guard settings.showsQuickReminder == shows else { return }
-                        withAnimation(.smooth(duration: 0.3)) { showsTimes = shows }
-                    }
+            Toggle("Show Quick Reminder Toolbar", isOn: $isOn.animation(.smooth(duration: 0.25)))
+                .onAppear {
+                    guard !hasAppeared else { return }
+                    hasAppeared = true
+                    isOn = settings.showsQuickReminder
+                    showsTimes = isOn
                 }
-            // Its times, named as its buttons are, and only while it's there to use them.
-            if showsTimes ?? settings.showsQuickReminder {
+                .onChange(of: isOn) { _, on in follow(on) }
+                // Reset Settings, or a change from elsewhere.
+                .onChange(of: settings.showsQuickReminder) { _, on in
+                    guard on != isOn else { return }
+                    isOn = on
+                    showsTimes = on
+                }
+        } header: {
+            Text("Quick Reminder Toolbar")
+        } footer: {
+            Text(isOn
+                ? "Quick Reminder Toolbar is shown on the Reminders screen."
+                : "Quick Reminder Toolbar is hidden from the Reminders screen. Tap + there to add a reminder.")
+                .contentTransition(.opacity)
+        }
+        // Its times, named as its buttons are, in a section of their own so they come and go as one.
+        if showsTimes {
+            Section {
                 Picker("This evening", selection: $settings.eveningHour) {
                     ForEach(16...22, id: \.self) { Text(Self.hourName($0)).tag($0) }
                 }
                 Picker("Tomorrow", selection: $settings.morningHour) {
                     ForEach(5...11, id: \.self) { Text(Self.hourName($0)).tag($0) }
                 }
+            } footer: {
+                Text("The times its “This evening” and “Tomorrow” buttons add a reminder at.")
             }
-        } header: {
-            Text("Quick Reminder Toolbar")
-        } footer: {
-            if settings.showsQuickReminder {
-                Text("Quick Reminder Toolbar is shown on the Reminders screen. Its “This evening” and “Tomorrow” buttons add a reminder at these times.")
-            } else {
-                Text("Quick Reminder Toolbar is hidden from the Reminders screen. Tap + there to add a reminder.")
-            }
+        }
+    }
+
+    /// The note has already changed. Next the times slide in or out, and last of all the setting is saved.
+    private func follow(_ on: Bool) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard isOn == on else { return }
+            withAnimation(.smooth(duration: 0.35)) { showsTimes = on }
+            try? await Task.sleep(for: .milliseconds(400))
+            guard isOn == on, settings.showsQuickReminder != on else { return }
+            settings.showsQuickReminder = on
         }
     }
 
