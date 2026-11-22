@@ -102,7 +102,16 @@ struct AlertPopupView: View {
         let latest = range.before.map { $0.addingTimeInterval(-60) } ?? .distantFuture
         let selection = Binding { date } set: { picked = min(max($0, earliest), latest) }
         return VStack(spacing: 12) {
-            DatePicker("Remind at", selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
+            // The label sits above, so the date has the whole width. Squeezed beside it, iOS shortens some dates to
+            // numbers and the format flicks back and forth as the buttons step it.
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Remind at")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                DatePicker("Remind at", selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
+                    .labelsHidden()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             ShiftButtons { shift in
                 range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
             } onShift: { shift in
