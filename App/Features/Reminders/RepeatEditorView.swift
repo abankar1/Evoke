@@ -112,7 +112,7 @@ struct RepeatEditorView: View {
             }
             if case .months(_, let pattern) = frequency {
                 Picker("On", selection: monthlyPattern(pattern)) {
-                    ForEach(RecurrenceRule.MonthlyPattern.choices(for: start), id: \.self) { choice in
+                    ForEach(monthlyChoices(keeping: pattern), id: \.self) { choice in
                         Text(name(of: choice)).tag(choice)
                     }
                 }
@@ -139,11 +139,12 @@ struct RepeatEditorView: View {
                 }, in: 1...999)
             }
             if case .onDate(let date) = rule?.end {
+                // Ending before the first time would leave nothing to alert.
                 DatePicker("Last Day", selection: Binding {
                     date.startOfDay(in: Calendar.reminders())
                 } set: {
                     rule?.end = .onDate(LocalDate($0, calendar: Calendar.reminders()))
-                }, displayedComponents: .date)
+                }, in: start.localDate.startOfDay(in: Calendar.reminders())..., displayedComponents: .date)
             }
         }
     }
@@ -171,6 +172,13 @@ struct RepeatEditorView: View {
 
     private func weekdays(_ days: WeekdaySet) -> Binding<WeekdaySet> {
         Binding { days } set: { update(.weeks(interval: frequency.interval, on: $0)) }
+    }
+
+    /// The start's choices, plus the one in use if it isn't among them, such as on an imported reminder, so the
+    /// picker still shows it.
+    private func monthlyChoices(keeping pattern: RecurrenceRule.MonthlyPattern) -> [RecurrenceRule.MonthlyPattern] {
+        let choices = RecurrenceRule.MonthlyPattern.choices(for: start)
+        return choices.contains(pattern) ? choices : [pattern] + choices
     }
 
     private func monthlyPattern(_ pattern: RecurrenceRule.MonthlyPattern) -> Binding<RecurrenceRule.MonthlyPattern> {

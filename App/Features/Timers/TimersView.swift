@@ -75,8 +75,9 @@ struct TimersView: View {
         }
     }
 
+    /// A quick timer can't be given a category, so it always shows. Hiding it would leave it running with no way to stop it.
     private var matching: [TimerItem] {
-        items.filter { categoryFilter == nil || $0.spec.categoryID == categoryFilter }
+        items.filter { $0.isQuick || categoryFilter == nil || $0.spec.categoryID == categoryFilter }
     }
 
     private var running: [TimerItem] {

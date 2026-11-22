@@ -2,9 +2,22 @@ import ReminderCore
 import SwiftUI
 
 struct SoundPickerView: View {
-    @Binding var selection: String
+    /// Nil only where `inheritedName` offers a row for it.
+    @Binding private var selection: String?
+    /// The row for no sound of its own, like a queue step that plays whatever its timer does.
+    private let inheritedName: String?
     @State private var preview = SoundPreview()
     @State private var search = ""
+
+    init(selection: Binding<String>) {
+        _selection = Binding { selection.wrappedValue } set: { if let id = $0 { selection.wrappedValue = id } }
+        inheritedName = nil
+    }
+
+    init(selection: Binding<String?>, inheritedName: String) {
+        _selection = selection
+        self.inheritedName = inheritedName
+    }
 
     var body: some View {
         List {
@@ -39,6 +52,12 @@ struct SoundPickerView: View {
     @ViewBuilder private var defaultRows: some View {
         let catalog = SoundCatalog.shared
         let appDefault = catalog.sound(id: SoundID.appDefault)
+        if let inheritedName {
+            SelectionRow(inheritedName, isSelected: selection == nil) {
+                preview.stop()
+                selection = nil
+            }
+        }
         SelectionRow(
             catalog.name(id: SoundID.appDefault), isSelected: selection == SoundID.appDefault,
             isPlaying: preview.playingID == appDefault?.id

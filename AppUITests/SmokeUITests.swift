@@ -132,24 +132,40 @@ final class SmokeUITests: XCTestCase {
         notes.typeText("Milk\nEggs")
         app.buttons["Make Checklist"].tap()
         XCTAssertTrue(app.buttons["Make Plain Notes"].waitForExistence(timeout: 5))
-        app.buttons["Not checked"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Checked"].waitForExistence(timeout: 5))
+        // Each tick box is named for its item, with whether it's ticked as its value.
+        let milk = app.buttons["Milk"]
+        XCTAssertEqual(milk.value as? String, "Not checked")
+        milk.tap()
+        let ticked = expectation(for: NSPredicate(format: "value == 'Checked'"), evaluatedWith: milk)
+        wait(for: [ticked], timeout: 5)
+        // Typed but never entered with Return, which Save still keeps.
+        let newItem = app.textFields["Add Item"]
+        newItem.tap()
+        newItem.typeText("Bread")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Shopping"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["1 of 2 items done"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["1 of 3 items done"].exists)
     }
 
     @MainActor
     func testACategoryCanBeMade() {
-        tab("Settings").tap()
-        app.buttons["Categories"].tap()
-        app.buttons["New Category"].tap()
-        let name = app.textFields["Name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap()
-        name.typeText("Work")
-        app.buttons["Save"].tap()
-        XCTAssertTrue(app.staticTexts["Work"].waitForExistence(timeout: 5))
+        makeCategory("Work")
+    }
+
+    @MainActor
+    func testQuickAddGoesInTheCategoryBeingShown() {
+        makeCategory("Work")
+        tab("Reminders").tap()
+        let filter = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Filter'")).firstMatch
+        filter.tap()
+        app.buttons["Work"].tap()
+        XCTAssertTrue(filter.label.contains("Work"))
+
+        let field = app.textFields["Quick reminder"]
+        field.tap()
+        field.typeText("Call Bob")
+        app.buttons["10 min"].tap()
+        XCTAssertTrue(app.staticTexts["Call Bob"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -165,6 +181,40 @@ final class SmokeUITests: XCTestCase {
         app.buttons["Stop"].tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Running"])
         wait(for: [gone], timeout: 5)
+    }
+
+    @MainActor
+    func testAQuickTimerShowsWhicheverCategoryIsChosen() {
+        makeCategory("Work")
+        tab("Timers").tap()
+        app.buttons["Filter"].tap()
+        app.buttons["Work"].tap()
+        app.buttons["Tea 3:00"].tap()
+        XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 5))
+        app.buttons["Stop"].firstMatch.tap()
+    }
+
+    @MainActor
+    func testSuperSizeClosesWhenASavedTimerStops() {
+        tab("Timers").tap()
+        app.buttons["New Timer"].tap()
+        let title = app.textFields["Title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Plank")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Plank"].waitForExistence(timeout: 5))
+        app.buttons["Start"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 5))
+
+        app.staticTexts["Plank"].tap()
+        let caption = app.staticTexts["Tap to pause"]
+        XCTAssertTrue(caption.waitForExistence(timeout: 5))
+        // A saved timer is kept when it stops, so the screen has to close itself rather than wait for it to go.
+        app.buttons["Stop"].firstMatch.tap()
+        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: caption)
+        wait(for: [gone], timeout: 5)
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -261,6 +311,19 @@ final class SmokeUITests: XCTestCase {
     private func ignoreKnownIssue(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         let element = issue.element
         return element == nil || element?.elementType == .tabBar || element?.elementType == .navigationBar
+    }
+
+    @MainActor
+    private func makeCategory(_ categoryName: String) {
+        tab("Settings").tap()
+        app.buttons["Categories"].tap()
+        app.buttons["New Category"].tap()
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText(categoryName)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts[categoryName].waitForExistence(timeout: 5))
     }
 
     /// A tab. On iPad the tab bar and the sidebar both have one, so this takes the first.

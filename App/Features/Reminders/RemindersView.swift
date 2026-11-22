@@ -101,7 +101,10 @@ struct RemindersView: View {
                     times: QuickTimes.options(
                         now: now, calendar: calendar, morningHour: settings.morningHour, eveningHour: settings.eveningHour),
                     onAdd: { title, start in
-                        store.save(settings.newReminder(title: title.isEmpty ? "Reminder" : title, start: start))
+                        // In the category being shown, or the filter would hide it the moment it's added.
+                        var spec = settings.newReminder(title: title.isEmpty ? "Reminder" : title, start: start)
+                        spec.categoryID = categoryFilter
+                        store.save(spec)
                     },
                     onPick: { title in
                         var spec = settings.newReminder(title: title)
@@ -353,7 +356,8 @@ private struct ReminderRowView: View {
                     .labelStyle(.titleAndIcon)
                     .accessibilityLabel("\(progress.done) of \(progress.total) items done")
             }
-            if row.reminder.alertStyle == .alarm {
+            // Only a time can ring as an alarm. Places come as notifications, and No Alert doesn't alert at all.
+            if row.reminder.alertStyle == .alarm, case .time = row.reminder.trigger {
                 Image(systemName: "alarm.fill")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
