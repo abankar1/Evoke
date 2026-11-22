@@ -690,6 +690,16 @@ struct AlertPlannerTests {
 
     // MARK: Timers
 
+    /// Timers plan with no notification limit, which once overflowed when the planner added a slot for the sentinel.
+    @Test func anUnlimitedBudgetDoesNotOverflow() {
+        let queue = TimerSpec(title: "Workout", kind: .queue(steps: [TimerStep(duration: 30), TimerStep(duration: 60)]))
+        let nagging = reminder(start: local(2026, 10, 27, 7, 30), nag: Nag(intervalMinutes: 5, maxDurationMinutes: 60))
+        let result = plan([nagging], timers: [TimerEntry(spec: queue, run: TimerRunState().started(at: now))],
+                          budget: PlannerBudget(notifications: .max))
+        #expect(result.alerts.filter { $0.kind == .queueStep }.count == 2)
+        #expect(!result.alerts.contains { $0.kind == .sentinel })
+    }
+
     @Test func runningTimersPlanTheirEnds() {
         let countdown = TimerSpec(title: "Eggs", kind: .countdown(duration: 300))
         let workout = TimerSpec(title: "Workout", kind: .queue(steps: [

@@ -14,6 +14,7 @@ A reminders and timers app for iPhone and iPad (iOS 26.1 and later).
 | `Tools/` | `generate-sounds.sh` rebuilds the sound library from scratch, and `AppIcon/` draws the app icon. |
 | `docs/alarmkit-lab.md` | What's been measured about AlarmKit, and what still needs an iPhone. |
 | `docs/iphone-test-list.md` | What to try on a real iPhone, and what should happen. |
+| `docs/privacy-policy.md` | The privacy policy, also shown in the app under Settings. |
 | `project.yml` | The source of truth for the Xcode project. |
 
 `Nudge.xcodeproj` and the `Info.plist` and `.entitlements` files are generated from `project.yml`, so edit that file rather than the generated ones, and rerun `xcodegen generate` after changing it or adding source files.

@@ -301,8 +301,9 @@ private struct Plan {
         // Counted from now rather than from the start, so each replan picks up where the last one ran out.
         let next = max(1, Int((earliest.timeIntervalSince(base) / spacing).rounded(.up)))
         // Notifications go one past what fits, so `finish()` sees there are more and leaves a sentinel.
-        let ahead = asAlarm ? input.budget.alarmNagsPerOccurrence : input.budget.notifications + 1
-        let last = min(total, next + ahead - 1)
+        let ahead = asAlarm ? input.budget.alarmNagsPerOccurrence : input.budget.notifications.plusOneCapped
+        // An unlimited budget would overflow the sum, and can't hold back more than there are anyway.
+        let last = ahead > total ? total : min(total, next + ahead - 1)
         guard next <= last else { return }
         for number in next...last {
             schedule(
@@ -552,7 +553,7 @@ private struct Plan {
         // One-shots for what was turned down or gave way, as far as there's room and one more to show there are
         // others.
         dropped += addStandIns(
-            for: (turnedDown + gaveWay).sorted(by: fireOrder), to: &notifications, settling: notificationSlots + 1)
+            for: (turnedDown + gaveWay).sorted(by: fireOrder), to: &notifications, settling: notificationSlots.plusOneCapped)
         // The alarms ran out before those repeating alerts came up, so their one-shots can't ring as alarms.
         for index in notifications.indices where notifications[index].delivery == .alarm {
             notifications[index].delivery = .notification
@@ -642,4 +643,9 @@ private extension PlannedAlert.Kind {
         case .sentinel: 8
         }
     }
+}
+
+private extension Int {
+    /// One more, except that an unlimited budget (`.max`, as timers plan with) stays unlimited instead of overflowing.
+    var plusOneCapped: Int { self == .max ? .max : self + 1 }
 }
