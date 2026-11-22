@@ -54,7 +54,8 @@ struct ShiftButtons: View {
 }
 
 /// The time a reminder goes off next, which the buttons step an hour or a day at a time within what it allows.
-/// Nothing is saved here: whoever shows it applies `picked` when the person is done.
+/// Nothing is saved here: whoever shows it applies `picked` when the person is done. Its pieces are rows in a Form;
+/// anywhere else, put it in a stack.
 struct NextAlertPicker: View {
     let title: String
     let range: ReminderActions.MoveRange
@@ -67,15 +68,14 @@ struct NextAlertPicker: View {
         let date = picked ?? range.current
         let latest = range.before.map { $0.addingTimeInterval(-60) } ?? .distantFuture
         let selection = Binding { date } set: { picked = min(max($0, earliest), latest) }
-        VStack(spacing: 12) {
-            RelativeDatePicker(title: title, selection: selection, range: earliest...max(earliest, latest), calendar: store.calendar)
-            ShiftButtons { shift in
-                range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
-            } onShift: { shift in
-                // No animation: the compact picker animates a new date through a numeric format, which flickers
-                // when the buttons are tapped quickly.
-                picked = ReminderActions.applying(shift, to: date, calendar: store.calendar)
-            }
+        // Pieces rather than one stack, like the picker inside it, so in a Form the chips keep their row.
+        RelativeDatePicker(title: title, selection: selection, range: earliest...max(earliest, latest), calendar: store.calendar)
+        ShiftButtons { shift in
+            range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
+        } onShift: { shift in
+            // No animation: the compact picker animates a new date through a numeric format, which flickers
+            // when the buttons are tapped quickly.
+            picked = ReminderActions.applying(shift, to: date, calendar: store.calendar)
         }
     }
 

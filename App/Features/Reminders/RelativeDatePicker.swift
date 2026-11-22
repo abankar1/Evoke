@@ -14,34 +14,36 @@ struct RelativeDatePicker: View {
 
     private enum Part { case time, date }
 
+    /// Two pieces rather than one: the chips, then whatever they open. In a Form each is a row of its own, so the
+    /// chips stay exactly where they are while the wheels or calendar come and go underneath. Anywhere else, put it
+    /// in a stack.
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text(title)
-                Spacer(minLength: 8)
-                // Both chips are drawn the same way, so they always match in size and shade.
-                chip(.time, text: Self.timeName(selection, calendar: calendar), hint: "the time wheels")
-                    .monospacedDigit()
-                chip(.date, text: Self.dayName(selection, calendar: calendar), hint: "a calendar")
-            }
-            switch open {
-            case .time:
-                timePicker
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .transition(.opacity)
-            case .date:
-                datePicker
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
-                    .transition(.opacity)
-            case nil:
-                EmptyView()
-            }
+        HStack {
+            Text(title)
+            Spacer(minLength: 8)
+            // Both chips are drawn the same way, so they always match in size and shade.
+            chip(.time, text: Self.timeName(selection, calendar: calendar), hint: "the time wheels")
+                .monospacedDigit()
+            chip(.date, text: Self.dayName(selection, calendar: calendar), hint: "a calendar")
         }
         // A tick for each day picked in the calendar, like the wheels give for the time. Only while the calendar is
         // open, so the hour and day buttons, which have their own tap, don't give two.
         .sensoryFeedback(.selection, trigger: calendar.startOfDay(for: selection)) { _, _ in open == .date }
+        switch open {
+        case .time:
+            timePicker
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .frame(maxWidth: .infinity)
+                .transition(.opacity)
+        case .date:
+            datePicker
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .transition(.opacity)
+        case nil:
+            EmptyView()
+        }
     }
 
     private func chip(_ part: Part, text: String, hint: String) -> some View {

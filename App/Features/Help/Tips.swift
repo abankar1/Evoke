@@ -19,8 +19,3 @@ struct SuperSizeTip: Tip {
     var image: Image? { Image(systemName: "arrow.up.left.and.arrow.down.right") }
 }
 
-struct AlarmStyleTip: Tip {
-    var title: Text { Text("Can't Miss It?") }
-    var message: Text? { Text("Choose Alarm to ring through Silent mode and Focus.") }
-    var image: Image? { Image(systemName: "alarm") }
-}

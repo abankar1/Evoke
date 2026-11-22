@@ -28,7 +28,8 @@ struct AlertPopupView: View {
                 if let reminder = store.reminder(id: reference.reminderID) {
                     header(reminder)
                     notes(reminder)
-                    if case .time = reminder.trigger, let range = coordinator.moveRange(reminder.id) {
+                    // Where it was when the pop-up opened, so the chips hold still while it's open.
+                    if case .time = reminder.trigger, let range = opening ?? coordinator.moveRange(reminder.id) {
                         picker(range)
                     }
                     doneButton(reminder)
@@ -104,7 +105,9 @@ struct AlertPopupView: View {
     }
 
     private func picker(_ range: ReminderActions.MoveRange) -> some View {
-        NextAlertPicker(title: "Remind at", range: range, picked: $picked, earliest: openedAt)
+        VStack(spacing: 12) {
+            NextAlertPicker(title: "Remind at", range: range, picked: $picked, earliest: openedAt)
+        }
     }
 
     /// Done marks it done. Once the time's been changed the button reads Save instead, and moves it there.

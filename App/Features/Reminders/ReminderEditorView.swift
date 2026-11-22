@@ -1,7 +1,6 @@
 import ReminderCore
 import SwiftData
 import SwiftUI
-import TipKit
 
 /// The essentials up front, with everything else out of the way under More Options.
 struct ReminderEditorView: View {
@@ -26,7 +25,6 @@ struct ReminderEditorView: View {
     @State private var pickedNext: Date?
     @State private var openedAt = Date.now
 
-    private let alarmTip = AlarmStyleTip()
 
     init(spec: ReminderSpec, isNew: Bool, offersMove: Bool = true) {
         self.spec = spec
@@ -52,6 +50,10 @@ struct ReminderEditorView: View {
                 alertSection
                 moreOptionsSection
                 if !isNew { deleteSection }
+            }
+            // Here rather than on the picker, whose pieces are separate rows and would each run it.
+            .onChange(of: draft.when) { old, new in
+                draft.moveStart(from: LocalDateTime(old, calendar: store.calendar), to: LocalDateTime(new, calendar: store.calendar))
             }
             .navigationTitle(isNew ? "New Reminder" : "Edit Reminder")
             .navigationBarTitleDisplayMode(.inline)
@@ -86,7 +88,6 @@ struct ReminderEditorView: View {
         if let range = moveRange {
             Section {
                 NextAlertPicker(title: "Next Alert", range: range, picked: $pickedNext, earliest: openedAt)
-                    .padding(.vertical, 4)
             } header: {
                 Text("Move")
             } footer: {
@@ -120,10 +121,8 @@ struct ReminderEditorView: View {
             .labelsHidden()
             switch draft.timing {
             case .time:
+                // Its rows: the chips, and the wheels or calendar under them while one is open.
                 RelativeDatePicker(title: "When", selection: $draft.when, calendar: store.calendar)
-                    .onChange(of: draft.when) { old, new in
-                        draft.moveStart(from: LocalDateTime(old, calendar: store.calendar), to: LocalDateTime(new, calendar: store.calendar))
-                    }
                 NavigationLink {
                     RepeatEditorView(rule: $draft.recurrence, start: start)
                 } label: {
@@ -158,9 +157,8 @@ struct ReminderEditorView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .popoverTip(alarmTip)
-                // Clear, so the popover's own glass shows rather than a solid card on it.
-                .tipBackground(.clear)
+                // No pop-over tip here: while one is up, iOS spends the next tap anywhere on putting it away, so a
+                // tap on Save or on a date chip would do nothing. The note under the section says the same.
             }
             NavigationLink {
                 SoundPickerView(selection: $draft.soundID)
