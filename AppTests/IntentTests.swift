@@ -1,0 +1,26 @@
+import Foundation
+import ReminderCore
+import Testing
+@testable import Nudge
+
+struct IntentTests {
+    @Test func minutesAreKeptInRange() {
+        #expect(IntentMinutes.clamped(0, to: IntentMinutes.timerRange) == 1)
+        #expect(IntentMinutes.clamped(-5, to: IntentMinutes.snoozeRange) == 1)
+        #expect(IntentMinutes.clamped(25, to: IntentMinutes.snoozeRange) == 25)
+        #expect(IntentMinutes.clamped(Int.max, to: IntentMinutes.timerRange) == 10_080)
+    }
+
+    /// Multiplying a huge number of minutes by 60 as an Int would crash.
+    @Test func secondsDontOverflow() {
+        #expect(IntentMinutes.seconds(10) == 600)
+        #expect(IntentMinutes.seconds(Int.max) > 0)
+    }
+
+    @Test func onlyADueOrSnoozedReminderCanBeSnoozed() {
+        #expect(SnoozeReminderIntent.canSnooze(ReminderStatus(section: .due)))
+        #expect(SnoozeReminderIntent.canSnooze(ReminderStatus(section: .today, snoozedUntil: .now.addingTimeInterval(600))))
+        #expect(!SnoozeReminderIntent.canSnooze(ReminderStatus(section: .upcoming, nextDate: .now.addingTimeInterval(86_400))))
+        #expect(!SnoozeReminderIntent.canSnooze(ReminderStatus(section: .today, nextDate: .now.addingTimeInterval(600))))
+    }
+}
