@@ -194,7 +194,8 @@ extension RecurrenceRule.MonthlyPattern {
     fileprivate func sanitized() -> Self {
         switch self {
         case .day(let day): .day(day.clamped(to: 1...31))
-        case .weekday(let weekday, let ordinal): .weekday(weekday, ordinal: ordinal < 0 ? -1 : ordinal.clamped(to: 1...5))
+        case .weekday(let weekday, let ordinal): // Counting back from the end, -1 (last) to -5, is as valid as counting forward.
+            .weekday(weekday, ordinal: ordinal < 0 ? ordinal.clamped(to: -5...(-1)) : ordinal.clamped(to: 1...5))
         case .lastDay: .lastDay
         }
     }

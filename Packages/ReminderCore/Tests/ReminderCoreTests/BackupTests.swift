@@ -144,4 +144,12 @@ struct BackupTests {
         }
         _ = TimerMath.clock(TimerMath.totalDuration(of: envelope.timers[0].kind) ?? 0)
     }
+
+    @Test func aWeekdayCountedBackFromTheEndSurvivesARestore() throws {
+        let rule = RecurrenceRule(.months(interval: 1, on: .weekday(.monday, ordinal: -2)))
+        let spec = ReminderSpec(title: "Bins", trigger: .time(TimeTrigger(start: LocalDateTime(year: 2026, month: 6, day: 22, hour: 9), recurrence: rule)))
+        let envelope = BackupEnvelope(kind: .backup, exportedAt: Date(timeIntervalSince1970: 0), appVersion: "1.0", categories: [], reminders: [spec], timers: [], occurrenceStates: [])
+        let restored = try BackupCodec.decode(try BackupCodec.encode(envelope))
+        #expect(restored.reminders.first?.trigger == spec.trigger)
+    }
 }
