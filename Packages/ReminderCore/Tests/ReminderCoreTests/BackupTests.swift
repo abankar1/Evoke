@@ -86,5 +86,62 @@ struct BackupTests {
     @Test func suggestsADatedFileName() {
         #expect(BackupCodec.suggestedFileName(for: at(2026, 10, 27, 9, 5), calendar: newYork)
             == "Nudge Backup 2026-10-27 0905.nudgebackup")
+        #expect(BackupCodec.suggestedFileName(for: at(2026, 10, 27, 9, 5), calendar: newYork, copy: 2)
+            == "Nudge Backup 2026-10-27 0905 2.nudgebackup")
+    }
+
+    @Test func laterCopiesInTheSameMinuteCountAsNewer() {
+        let names = [1, 2, 9, 10].map { BackupCodec.suggestedFileName(for: at(2026, 10, 27, 9, 5), calendar: newYork, copy: $0) }
+        let nextMinute = BackupCodec.suggestedFileName(for: at(2026, 10, 27, 9, 6), calendar: newYork)
+        let all = names + [nextMinute]
+        #expect(all.shuffled().sorted(by: BackupCodec.isNewer) == all.reversed())
+    }
+
+    /// Numbers far past anything the app saves, as a crafted file could carry.
+    func outOfRange() -> BackupEnvelope {
+        let huge = Int.max
+        let ticking = ReminderSpec(
+            title: "Every minute",
+            trigger: .time(TimeTrigger(
+                start: LocalDateTime(year: huge, month: 13, day: 40, hour: 25, minute: 99),
+                recurrence: RecurrenceRule(.minutes(interval: huge), end: .onDate(LocalDate(year: huge, month: 2, day: 31))),
+                preAlarmMinutes: [huge], nag: Nag(intervalMinutes: huge, maxDurationMinutes: huge),
+                dayMinder: DayMinder(everyMinutes: huge, durationMinutes: huge))),
+            snoozeMinutes: huge)
+        let daily = ReminderSpec(title: "Daily", trigger: .time(TimeTrigger(start: local(2026, 10, 1), recurrence: RecurrenceRule(.days(interval: huge)))))
+        let monthly = ReminderSpec(
+            title: "Monthly",
+            trigger: .time(TimeTrigger(start: local(2026, 10, 1), recurrence: RecurrenceRule(.months(interval: huge, on: .weekday(.friday, ordinal: huge))))))
+        let timer = TimerSpec(title: "Forever", kind: .countdown(duration: 1e300))
+        let state = OccurrenceState(reminderID: ticking.id, occurrence: local(2026, 10, 1), snoozeCount: huge)
+        return BackupEnvelope(exportedAt: Date(timeIntervalSince1970: 1_790_000_000), reminders: [ticking, daily, monthly], timers: [timer], occurrenceStates: [state])
+    }
+
+    @Test func numbersOutOfRangeArePulledBackIn() throws {
+        let envelope = try BackupCodec.decode(BackupCodec.encode(outOfRange()))
+        guard case .time(let ticking) = envelope.reminders[0].trigger else { Issue.record("Lost the trigger"); return }
+        #expect(ticking.start == LocalDateTime(year: 2200, month: 12, day: 31, hour: 23, minute: 59))
+        #expect(ticking.recurrence == RecurrenceRule(.minutes(interval: 999), end: .onDate(LocalDate(year: 2200, month: 2, day: 28))))
+        #expect(ticking.preAlarmMinutes == [366 * 1_440])
+        #expect(ticking.nag == Nag(intervalMinutes: 7 * 1_440, maxDurationMinutes: 7 * 1_440))
+        #expect(ticking.dayMinder == DayMinder(everyMinutes: 1_440, durationMinutes: 1_440))
+        #expect(envelope.reminders[0].snoozeMinutes == 1_440)
+        guard case .time(let monthly) = envelope.reminders[2].trigger else { Issue.record("Lost the trigger"); return }
+        #expect(monthly.recurrence?.frequency == .months(interval: 999, on: .weekday(.friday, ordinal: 5)))
+        #expect(envelope.timers[0].kind == .countdown(duration: TimerMath.maximumDuration))
+        #expect(envelope.occurrenceStates[0].snoozeCount == 10_000)
+    }
+
+    /// Before the check these trapped on overflow, so the app crashed each time it opened.
+    @Test func anOutOfRangeFileCanBeScheduled() throws {
+        let envelope = try BackupCodec.decode(BackupCodec.encode(outOfRange()))
+        let now = at(2026, 10, 27)
+        for reminder in envelope.reminders {
+            guard case .time(let trigger) = reminder.trigger else { continue }
+            _ = RecurrenceEngine.occurrences(
+                start: trigger.start, rule: trigger.recurrence, calendar: newYork,
+                from: now, through: now.addingTimeInterval(400 * 86_400), limit: 10)
+        }
+        _ = TimerMath.clock(TimerMath.totalDuration(of: envelope.timers[0].kind) ?? 0)
     }
 }
