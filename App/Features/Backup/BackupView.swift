@@ -8,15 +8,20 @@ struct BackupView: View {
 
     @State private var pendingRestore: URL?
     @State private var showsFilePicker = false
-    @State private var showsFolderPicker = false
+    /// True while the ring turns around the icon, before the new backup is added to the list.
+    @State private var isBackingUp = false
     @State private var problem: String?
 
     var body: some View {
         @Bindable var settings = settings
         Form {
             Section {
-                Button("Back Up Now", systemImage: "externaldrive.badge.plus") {
-                    attempt { try backups.backUpNow() }
+                Button(action: backUpNow) {
+                    Label {
+                        Text("Back Up Now")
+                    } icon: {
+                        BackupIcon(isSpinning: isBackingUp)
+                    }
                 }
                 if let latest = backups.backups.first {
                     ShareLink(item: latest) {
@@ -27,31 +32,19 @@ struct BackupView: View {
                 Text("Send a backup by Mail or AirDrop, or save it to Files, to keep a copy off this device.")
             }
 
-            Section {
-                Toggle("Back Up Every Day", isOn: $settings.autoBackupEnabled)
-                Button {
-                    showsFolderPicker = true
-                } label: {
-                    LabeledContent("Also Save To", value: backups.chosenFolderName ?? "Choose Folder")
-                }
-                if backups.chosenFolderName != nil {
-                    Button("Stop Saving There", role: .destructive) { backups.forgetFolder() }
-                }
-            } header: {
-                Text("Automatic")
-            } footer: {
-                if let folderProblem = backups.folderProblem {
-                    Text(folderProblem)
-                } else {
-                    Text("Keeps the last \(BackupService.keptBackups) backups. Choose a folder in iCloud Drive to have them leave this device too.")
-                }
-            }
-
             Section("Restore") {
                 ForEach(backups.backups, id: \.self) { backup in
                     Button(name(of: backup)) { pendingRestore = backup }
                 }
                 Button("Restore from File", systemImage: "folder") { showsFilePicker = true }
+            }
+
+            Section {
+                Toggle("Back Up Every Day", isOn: $settings.autoBackupEnabled)
+            } header: {
+                Text("Automatic")
+            } footer: {
+                Text("Keeps the last \(BackupService.keptBackups) backups.")
             }
         }
         .navigationTitle("Backups")
@@ -70,13 +63,23 @@ struct BackupView: View {
         .fileImporter(isPresented: $showsFilePicker, allowedContentTypes: [.reminderBackup]) { result in
             if case .success(let url) = result { pendingRestore = url }
         }
-        .fileImporter(isPresented: $showsFolderPicker, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { backups.chooseFolder(url) }
-        }
         .alert("That Didn't Work", isPresented: isShowingProblem) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(problem ?? "")
+        }
+    }
+
+    /// Saving takes a moment at most, so the ring turns briefly first to show something happened, then the new
+    /// backup slides in at the top of the list.
+    private func backUpNow() {
+        // Not disabled while it turns, which would grey the ring out. A second tap just does nothing.
+        guard !isBackingUp else { return }
+        isBackingUp = true
+        Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            withAnimation { attempt { try backups.backUpNow() } }
+            isBackingUp = false
         }
     }
 
@@ -100,5 +103,35 @@ struct BackupView: View {
         } catch {
             problem = "The file couldn't be read or written. \(error.localizedDescription)"
         }
+    }
+}
+
+/// The backup symbol, with a ring that turns around it while a backup is being made.
+private struct BackupIcon: View {
+    let isSpinning: Bool
+    @State private var angle = Angle.zero
+
+    var body: some View {
+        Image(systemName: "externaldrive.badge.plus")
+            .overlay {
+                Circle()
+                    .trim(from: 0, to: 0.7)
+                    .stroke(.tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: 34, height: 34)
+                    .rotationEffect(angle)
+                    .opacity(isSpinning ? 1 : 0)
+            }
+            .onChange(of: isSpinning) { _, isSpinning in
+                if isSpinning {
+                    angle = .zero
+                    withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { angle = .degrees(360) }
+                } else {
+                    // Set without animation, which also ends the repeating one.
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) { angle = .zero }
+                }
+            }
+            .accessibilityHidden(true)
     }
 }

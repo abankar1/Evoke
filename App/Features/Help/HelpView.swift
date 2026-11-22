@@ -93,7 +93,7 @@ struct HelpArticle: Identifiable {
             ("Shortcuts", "The same actions are in the Shortcuts app, ready to use in your own automations."),
         ]),
         HelpArticle(title: "Backups and Sharing", symbolName: "externaldrive", sections: [
-            ("Backups", "Nudge backs up once a day and keeps the last 7. In **Settings > Backups** you can back up now, send a backup by Mail or AirDrop, or choose a folder in iCloud Drive to save copies to."),
+            ("Backups", "Nudge backs up once a day and keeps the last 7. In **Settings > Backups** you can back up now, send a backup by Mail or AirDrop, or save one to Files."),
             ("Restoring", "Restoring replaces everything with what's in the backup. Your current data is backed up first, so you can go back."),
             ("Sharing a reminder", "Touch and hold a reminder and tap **Share**. It goes as text, along with a file that adds the reminder to someone else's Nudge."),
             ("From Apple's Reminders", "**Settings > Import from Reminders** copies reminders across, including their dates and repeats. Your reminders in Apple's app aren't changed."),

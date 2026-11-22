@@ -3,15 +3,13 @@ import Observation
 import ReminderCore
 
 /// Backups are versioned JSON files in Documents/Backups, which also shows up in the Files app. With no iCloud sync,
-/// they're how data leaves the phone, so a copy can also go to a folder the user picks, such as one in iCloud Drive.
+/// they're how data leaves the phone, by sending one by Mail or AirDrop or saving it to Files.
 @MainActor @Observable
 final class BackupService {
     static let keptBackups = 7
     static let dailyInterval: TimeInterval = 86_400
 
     private(set) var backups: [URL] = []
-    /// What went wrong with the chosen folder last time, if anything.
-    private(set) var folderProblem: String?
 
     @ObservationIgnored private let store: ReminderStore
     @ObservationIgnored private let timers: TimerController
@@ -54,7 +52,6 @@ final class BackupService {
         settings.lastBackupDate = now()
         pruneOldBackups()
         refreshList()
-        copyToChosenFolder(data)
         return file
     }
 
@@ -93,39 +90,9 @@ final class BackupService {
         try replaceEverything(with: envelope)
     }
 
-    func chooseFolder(_ url: URL) {
-        let isScoped = url.startAccessingSecurityScopedResource()
-        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-        settings.backupFolderBookmark = try? url.bookmarkData()
-        folderProblem = nil
-    }
-
-    func forgetFolder() {
-        settings.backupFolderBookmark = nil
-        folderProblem = nil
-    }
-
-    var chosenFolderName: String? {
-        guard let bookmark = settings.backupFolderBookmark else { return nil }
-        var isStale = false
-        return (try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale))?.lastPathComponent
-    }
-
     private func pruneOldBackups() {
         refreshList()
         for old in backups.dropFirst(Self.keptBackups) {
-            try? FileManager.default.removeItem(at: old)
-        }
-    }
-
-    /// The chosen folder is the user's, so only files named as Nudge names its backups ever go from it.
-    private func pruneOldCopies(in folder: URL) {
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        let copies = files.filter {
-            $0.pathExtension == BackupCodec.backupExtension && $0.lastPathComponent.hasPrefix("Nudge Backup ")
-        }
-        let newestFirst = copies.sorted { BackupCodec.isNewer($0.lastPathComponent, than: $1.lastPathComponent) }
-        for old in newestFirst.dropFirst(Self.keptBackups) {
             try? FileManager.default.removeItem(at: old)
         }
     }
@@ -146,21 +113,5 @@ final class BackupService {
         }
         guard let highest = copies.max() else { return plain }
         return BackupCodec.suggestedFileName(for: now(), calendar: store.calendar, copy: highest + 1)
-    }
-
-    private func copyToChosenFolder(_ data: Data) {
-        guard let bookmark = settings.backupFolderBookmark else { return }
-        var isStale = false
-        do {
-            let folder = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
-            let isScoped = folder.startAccessingSecurityScopedResource()
-            defer { if isScoped { folder.stopAccessingSecurityScopedResource() } }
-            try data.write(to: folder.appending(path: unusedName(in: folder)), options: .atomic)
-            pruneOldCopies(in: folder)
-            if isStale { settings.backupFolderBookmark = try? folder.bookmarkData() }
-            folderProblem = nil
-        } catch {
-            folderProblem = "Couldn't save to the chosen folder. Choose it again."
-        }
     }
 }

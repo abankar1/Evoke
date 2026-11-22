@@ -12,7 +12,7 @@ Your reminders, timers, notes, checklists, categories, places and settings are k
 
 ## Backups
 
-Nudge keeps its automatic backups in its own folder on your device. A backup only leaves the device if you choose: if you pick a folder for backups, such as one in iCloud Drive, or send a backup yourself by Mail, AirDrop or Files, it goes only where you send it. Your device's own iCloud backup can include Nudge's data, as it does for any app, and Apple's privacy policy covers that.
+Nudge keeps its automatic backups in its own folder on your device. A backup only leaves the device if you send it yourself, by Mail, AirDrop or Files, and it goes only where you send it. Your device's own iCloud backup can include Nudge's data, as it does for any app, and Apple's privacy policy covers that.
 
 ## Permissions, and why Nudge asks
 

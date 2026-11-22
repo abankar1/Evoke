@@ -29,10 +29,6 @@ final class AppSettings {
     var lastBackupDate: Date? {
         didSet { defaults.set(lastBackupDate, forKey: "lastBackupDate") }
     }
-    /// A security-scoped bookmark for the folder backups are copied to.
-    var backupFolderBookmark: Data? {
-        didSet { defaults.set(backupFolderBookmark, forKey: "backupFolderBookmark") }
-    }
 
     /// What the Reminders screen shows. Kept until it's changed back.
     var reminderListShow: ReminderList.Show {
@@ -88,7 +84,8 @@ final class AppSettings {
         eveningHour = defaults.integer(forKey: "eveningHour")
         autoBackupEnabled = defaults.bool(forKey: "autoBackupEnabled")
         lastBackupDate = defaults.object(forKey: "lastBackupDate") as? Date
-        backupFolderBookmark = defaults.data(forKey: "backupFolderBookmark")
+        // Backups used to be copied to a folder the user chose as well. That's gone, so its bookmark goes too.
+        defaults.removeObject(forKey: "backupFolderBookmark")
         reminderListShow = ReminderList.Show(rawValue: defaults.string(forKey: "reminderListShow") ?? "") ?? .all
         reminderCategoryFilter = defaults.string(forKey: "reminderCategoryFilter").flatMap(UUID.init(uuidString:))
         quickTimers = defaults.data(forKey: "quickTimers")

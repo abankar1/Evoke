@@ -85,7 +85,7 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Settings > Import from Reminders. | Your reminders are listed, and the ones you import keep their dates and repeats. Apple's app is unchanged. |
 | Touch and hold a reminder and tap Share, then send it to yourself. | You get text and a `.nudge` file. Opening the file offers to add the reminder. |
 | Settings > Backups > Back Up Now, delete a reminder, then restore. | The reminder comes back. |
-| Choose a folder in iCloud Drive under Backups. | Copies appear there. |
+| Settings > Backups > Back Up Now. | A ring turns around the icon for a moment, then the new backup appears at the top of the list under Restore. There is no **Also Save To**. |
 | Add the Up Next widget to the Home Screen and the Lock Screen. | It shows what's coming and how many are due. |
 | If you have an Apple Watch, let a reminder go off. | The notification and its buttons appear on the Watch. |
 | Turn on VoiceOver and go through the main screens. | Everything is read out sensibly and can be used. |

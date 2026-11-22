@@ -133,16 +133,6 @@ struct BackupServiceTests {
         #expect(saved.contains { $0.reminders.map(\.title).contains("Added later") })
     }
 
-    @Test func theChosenFolderKeepsBothCopiesFromTheSameMinute() throws {
-        fill()
-        let folder = FileManager.default.temporaryDirectory.appending(path: "folder-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        backups.chooseFolder(folder)
-        try backups.backUpNow()
-        try backups.backUpNow()
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).count == 2)
-    }
-
     @Test func nothingIsReplacedWhenTheSafetyNetCantBeSaved() throws {
         fill()
         // A file where the backups folder should be, so the safety-net backup can't be written.
@@ -190,44 +180,6 @@ struct BackupServiceTests {
         settings.autoBackupEnabled = false
         backups.backUpIfDue()
         #expect(backups.backups.isEmpty)
-    }
-
-    @Test func aChosenFolderGetsACopy() throws {
-        fill()
-        let folder = FileManager.default.temporaryDirectory.appending(path: "folder-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        backups.chooseFolder(folder)
-        #expect(backups.chosenFolderName == folder.lastPathComponent)
-        try backups.backUpNow()
-        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path()).count == 1)
-        #expect(backups.folderProblem == nil)
-    }
-
-    @Test func theChosenFolderAlsoKeepsSevenAndNothingElseGoes() throws {
-        fill()
-        let folder = FileManager.default.temporaryDirectory.appending(path: "folder-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let theirs = ["Tax return.pdf", "Old notes.nudgebackup"]
-        for name in theirs { try Data("x".utf8).write(to: folder.appending(path: name)) }
-        backups.chooseFolder(folder)
-        for _ in 0..<10 {
-            clock.advance(3_600)
-            try backups.backUpNow()
-        }
-        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path())
-        #expect(names.filter { $0.hasPrefix("Nudge Backup ") }.count == 7)
-        #expect(Set(theirs).isSubset(of: names))
-    }
-
-    @Test func aMissingFolderIsReportedAndTheBackupStillHappens() throws {
-        fill()
-        let folder = FileManager.default.temporaryDirectory.appending(path: "gone-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        backups.chooseFolder(folder)
-        try FileManager.default.removeItem(at: folder)
-        try backups.backUpNow()
-        #expect(backups.backups.count == 1)
-        #expect(backups.folderProblem != nil)
     }
 
     @Test func aSharedReminderIsntTakenForABackup() throws {
