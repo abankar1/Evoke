@@ -85,13 +85,25 @@ struct SettingsView: View {
 /// The quick reminder toolbar's settings. A view of its own, so turning the toolbar on or off redraws just this.
 private struct QuickReminderToolbarSection: View {
     @Environment(AppSettings.self) private var settings
+    /// Whether the times are listed. It follows the switch a moment later, so the note under the section changes
+    /// first and the rows then slide in or out.
+    @State private var showsTimes: Bool?
 
     var body: some View {
         @Bindable var settings = settings
         Section {
-            Toggle("Show Quick Reminder Toolbar", isOn: $settings.showsQuickReminder.animation())
+            Toggle("Show Quick Reminder Toolbar", isOn: $settings.showsQuickReminder)
+                .onAppear { showsTimes = settings.showsQuickReminder }
+                .onChange(of: settings.showsQuickReminder) { _, shows in
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(250))
+                        // Unless it's been switched back meanwhile.
+                        guard settings.showsQuickReminder == shows else { return }
+                        withAnimation(.smooth(duration: 0.3)) { showsTimes = shows }
+                    }
+                }
             // Its times, named as its buttons are, and only while it's there to use them.
-            if settings.showsQuickReminder {
+            if showsTimes ?? settings.showsQuickReminder {
                 Picker("This evening", selection: $settings.eveningHour) {
                     ForEach(16...22, id: \.self) { Text(Self.hourName($0)).tag($0) }
                 }
