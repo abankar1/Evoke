@@ -157,6 +157,47 @@ struct TimerControllerTests {
         #expect(alarms.held[id] != nil)
     }
 
+    @Test func repeatPressedWhileTheAppSleptFollowsAlarmKitsClock() async throws {
+        let timer = spec(.countdown(duration: 300))
+        await timers.start(id: timer.id)
+        let id = try #require(alarms.held.keys.first)
+        let started = clock.date
+        // It rang at 5:00 and Repeat was pressed at 5:10, but the app only wakes at 8:00.
+        clock.advance(480)
+        alarms.held[id]?.state = .countingDown
+        alarms.held[id]?.clock = .countingDown(start: started.addingTimeInterval(310), end: started.addingTimeInterval(610))
+        timers.sync()
+        let run = try #require(item(timer.id)?.run)
+        #expect(TimerDisplay(kind: .countdown(duration: 300), run: run, at: clock.date).seconds == 130)
+    }
+
+    @Test func repeatPressedAgainBeforeTheAppsClockRanOutStillCatchesUp() async throws {
+        let timer = spec(.countdown(duration: 300))
+        await timers.start(id: timer.id)
+        let id = try #require(alarms.held.keys.first)
+        let started = clock.date
+        // AlarmKit restarted a minute before the app thought the run would end.
+        clock.advance(240)
+        alarms.held[id]?.clock = .countingDown(start: clock.date, end: clock.date.addingTimeInterval(300))
+        timers.sync()
+        let run = try #require(item(timer.id)?.run)
+        #expect(TimerDisplay(kind: .countdown(duration: 300), run: run, at: clock.date).seconds == 300)
+        #expect(run.startedAt != started)
+    }
+
+    @Test func pausedWhileTheAppSleptKeepsAlarmKitsTimeLeft() async throws {
+        let timer = spec(.countdown(duration: 300))
+        await timers.start(id: timer.id)
+        let id = try #require(alarms.held.keys.first)
+        clock.advance(200)
+        alarms.held[id]?.state = .paused
+        alarms.held[id]?.clock = .paused(remaining: 260)
+        timers.sync()
+        let run = try #require(item(timer.id)?.run)
+        #expect(run.isPaused)
+        #expect(run.accumulated == 40)
+    }
+
     @Test func aRingingAlarmLeavesTheTimerFinishedUntilItsStopped() async throws {
         let timer = spec(.countdown(duration: 300))
         await timers.start(id: timer.id)
@@ -432,6 +473,8 @@ struct TimerControllerTests {
 
     @Test func buttonsOnTheLockScreenReachTheTimer() async throws {
         let timer = spec(.countdown(duration: 300))
+        var settled = 0
+        timers.settle = { settled += 1 }
         timers.activate()
         await timers.start(id: timer.id)
         clock.advance(10)
@@ -441,6 +484,8 @@ struct TimerControllerTests {
         #expect(item(timer.id)?.run.isRunning == true)
         await TimerControlAction.handler?(timer.id, .stop)
         #expect(item(timer.id)?.run.startedAt == nil)
+        // Each press waits for the notification schedule, or iOS could suspend the app with it half done.
+        #expect(settled == 3)
     }
 }
 

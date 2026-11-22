@@ -46,7 +46,7 @@ final class ReminderStore {
     /// recorded occurrences belonged to the old one.
     func save(_ spec: ReminderSpec) {
         if let existing = item(id: spec.id) {
-            if existing.spec.trigger != spec.trigger {
+            if Self.schedule(of: existing.spec.trigger) != Self.schedule(of: spec.trigger) {
                 deleteRecords(for: spec.id)
             }
             existing.spec = spec
@@ -54,6 +54,16 @@ final class ReminderStore {
             context.insert(ReminderItem(spec: spec))
         }
         commit()
+    }
+
+    /// The parts of a trigger that decide when each occurrence is. Pre-alarms, nags and DayMinder only add alerts
+    /// around those times, so changing them leaves what's done, snoozed or moved where it was.
+    private static func schedule(of trigger: ReminderTrigger) -> ReminderTrigger {
+        guard case .time(var time) = trigger else { return trigger }
+        time.preAlarmMinutes = []
+        time.nag = nil
+        time.dayMinder = nil
+        return .time(time)
     }
 
     func delete(id: UUID) {
@@ -168,12 +178,18 @@ final class ReminderStore {
         commit()
     }
 
-    /// Reminders in the category stay, with no category.
+    /// Reminders and timers in the category stay, with no category.
     func deleteCategory(id: UUID) {
         for item in items() where item.categoryID == id {
             var spec = item.spec
             spec.categoryID = nil
             item.spec = spec
+        }
+        // Timers keep their category only inside the spec, so each one has to be looked at.
+        for timer in (try? context.fetch(FetchDescriptor<TimerItem>())) ?? [] where timer.spec.categoryID == id {
+            var spec = timer.spec
+            spec.categoryID = nil
+            timer.spec = spec
         }
         if let category = categoryItem(id: id) {
             context.delete(category)

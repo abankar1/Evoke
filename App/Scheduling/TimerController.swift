@@ -57,6 +57,9 @@ final class TimerController {
 
     /// Runs after each change, for anything that follows the timers (the notification schedule).
     @ObservationIgnored var onChange: (() -> Void)?
+    /// Waits for that to finish. A Lock Screen button can wake the app just for a moment, and iOS may suspend it
+    /// again before a timer's notification has been added or taken away.
+    @ObservationIgnored var settle: () async -> Void = {}
 
     /// Timers between being marked as running and AlarmKit having them. An alarm missing now doesn't mean it's over.
     @ObservationIgnored private var scheduling: Set<UUID> = []
@@ -78,6 +81,7 @@ final class TimerController {
     func activate() {
         TimerControlAction.handler = { [weak self] id, action in
             await self?.perform(action, on: id)
+            await self?.settle()
         }
         alarmWatch = alarms.watchChanges { [weak self] in self?.sync() }
         sync()
@@ -230,6 +234,13 @@ final class TimerController {
             end(item)
             return true
         }
+        if let clock = alarm.clock, case .countdown(let duration) = item.spec.kind,
+           let run = run(following: clock, duration: duration, runID: item.run.runID) {
+            guard !Self.matches(run, item.run, duration: duration) else { return false }
+            item.run = run
+            return true
+        }
+        // Without AlarmKit's clock, the best guess is that whatever changed happened just now.
         let isOver = TimerDisplay(kind: item.spec.kind, run: item.run, at: now()).phase == .finished
         switch alarm.state {
         case .countingDown where isOver:
@@ -242,6 +253,35 @@ final class TimerController {
         case .paused where item.run.isRunning:
             item.run = item.run.paused(at: now())
             return true
+        default:
+            return false
+        }
+    }
+
+    /// The run that ends when AlarmKit's countdown does. Nil for a countdown that has already ended, which is a card
+    /// that hasn't caught up with a Repeat yet.
+    private func run(following clock: ExistingAlarm.Clock, duration: TimeInterval, runID: Int) -> TimerRunState? {
+        switch clock {
+        case .countingDown(let start, let end):
+            guard end > now() else { return nil }
+            return TimerRunState(runID: runID, startedAt: start, accumulated: max(0, duration - end.timeIntervalSince(start)))
+        case .paused(let remaining):
+            let elapsed = duration - remaining
+            // A run with nothing banked would read as stopped rather than paused.
+            guard elapsed > 0 else { return nil }
+            return TimerRunState(runID: runID, accumulated: elapsed)
+        }
+    }
+
+    /// Whether two runs agree to within a second, which is as close as the two clocks are kept.
+    private static func matches(_ one: TimerRunState, _ other: TimerRunState, duration: TimeInterval) -> Bool {
+        switch (one.startedAt, other.startedAt) {
+        case (let first?, let second?):
+            let firstEnd = first.addingTimeInterval(duration - one.accumulated)
+            let secondEnd = second.addingTimeInterval(duration - other.accumulated)
+            return abs(firstEnd.timeIntervalSince(secondEnd)) < 1
+        case (nil, nil):
+            return abs(one.accumulated - other.accumulated) < 1
         default:
             return false
         }

@@ -16,9 +16,11 @@ final class AppServices {
     let backups: BackupService
 
     private let notificationResponder: NotificationResponder
+    private let isUITesting: Bool
 
     private init() {
         let isUITesting = CommandLine.arguments.contains("-uiTesting")
+        self.isUITesting = isUITesting
         do {
             container = try AppDatabase.makeContainer(inMemory: isUITesting)
         } catch {
@@ -34,6 +36,7 @@ final class AppServices {
         let coordinator = coordinator
         let timers = timers
         timers.onChange = { coordinator.requestReplan() }
+        timers.settle = { await coordinator.settle() }
         coordinator.timerEntries = { timers.notificationEntries() }
         coordinator.syncTimers = { timers.sync() }
         coordinator.restartTimer = { await timers.start(id: $0) }
@@ -43,6 +46,12 @@ final class AppServices {
         UNUserNotificationCenter.current().delegate = notificationResponder
         timers.activate()
         coordinator.start()
+        backUpIfDue()
+    }
+
+    /// Called whenever the app comes back as well as at launch, because iOS can keep it suspended for days without
+    /// ever starting it afresh.
+    func backUpIfDue() {
         if !isUITesting { backups.backUpIfDue() }
     }
 

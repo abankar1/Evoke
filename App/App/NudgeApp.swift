@@ -40,11 +40,13 @@ struct NudgeApp: App {
             if phase == .active {
                 services.timers.sync()
                 services.coordinator.requestReplan()
+                services.backUpIfDue()
             }
         }
         .backgroundTask(.appRefresh(AlertCoordinator.refreshTaskIdentifier)) {
             await MainActor.run { AppServices.shared.coordinator.requestReplan() }
             await AppServices.shared.coordinator.settle()
+            await MainActor.run { AppServices.shared.backUpIfDue() }
         }
     }
 }

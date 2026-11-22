@@ -56,6 +56,8 @@ struct SoundCatalog {
 final class SoundPreview {
     private(set) var playingID: String?
     @ObservationIgnored private var player: AVAudioPlayer?
+    /// Stops this play when the sound ends. Cancelled with it, so it can't cut short a later play of the same sound.
+    @ObservationIgnored private var autoStop: Task<Void, Never>?
 
     func toggle(_ sound: Sound) {
         if playingID == sound.id {
@@ -66,13 +68,22 @@ final class SoundPreview {
     }
 
     func stop() {
+        halt()
+        // Brings back any music it turned down.
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func halt() {
+        autoStop?.cancel()
+        autoStop = nil
         player?.stop()
         player = nil
         playingID = nil
     }
 
     private func play(_ sound: Sound) {
-        stop()
+        // The session stays on between sounds, so other audio isn't turned up and down again in between.
+        halt()
         guard let url = Bundle.main.url(forResource: sound.file, withExtension: nil) else { return }
         // Audible in Silent mode, which is the point when choosing a sound.
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: .duckOthers)
@@ -80,9 +91,10 @@ final class SoundPreview {
         player = try? AVAudioPlayer(contentsOf: url)
         player?.play()
         playingID = sound.id
-        Task { [weak self, id = sound.id, duration = sound.duration] in
+        autoStop = Task { [weak self, duration = sound.duration] in
             try? await Task.sleep(for: .seconds(duration))
-            if self?.playingID == id { self?.stop() }
+            guard !Task.isCancelled else { return }
+            self?.stop()
         }
     }
 }
