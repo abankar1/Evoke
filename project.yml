@@ -33,6 +33,9 @@ targets:
     sources:
       - App
       - Shared
+      # The published privacy policy, which Settings shows, so the two always say the same thing.
+      - path: docs/privacy-policy.md
+        buildPhase: resources
     dependencies:
       - package: ReminderCore
       - target: Widgets
@@ -51,6 +54,10 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Nudge
+        # From the build settings above, so bumping them changes the version everywhere. The extensions use the same
+        # two, since an extension has to carry the same version as its app.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
@@ -131,6 +138,8 @@ targets:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: Nudge Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
@@ -157,6 +166,8 @@ targets:
       path: NotificationContent/Info.plist
       properties:
         CFBundleDisplayName: Nudge Notifications
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.content-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationViewController

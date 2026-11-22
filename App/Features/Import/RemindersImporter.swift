@@ -91,7 +91,7 @@ enum ReminderImportMapper {
         case .monthly:
             frequency = monthly(from: rule, interval: interval, start: start)
         case .yearly:
-            frequency = .years(interval: interval)
+            frequency = yearly(from: rule, interval: interval, start: start)
         @unknown default:
             frequency = nil
         }
@@ -99,15 +99,36 @@ enum ReminderImportMapper {
         return RecurrenceRule(frequency, end: end(of: rule, start: start))
     }
 
+    /// A monthly repeat here falls on one day, so a rule naming several days, or a set like "the first weekday",
+    /// becomes non-repeating rather than quietly turning into a different schedule.
     private static func monthly(from rule: EKRecurrenceRule, interval: Int, start: LocalDateTime) -> RecurrenceRule.Frequency? {
-        if let day = rule.daysOfTheMonth?.first?.intValue {
+        let monthDays = rule.daysOfTheMonth ?? []
+        let weekdays = rule.daysOfTheWeek ?? []
+        let positions = rule.setPositions ?? []
+        guard monthDays.count + weekdays.count <= 1, positions.count <= 1 else { return nil }
+        if let day = monthDays.first?.intValue {
+            guard positions.isEmpty else { return nil }
             return .months(interval: interval, on: day == -1 ? .lastDay : .day(day))
         }
-        if let first = rule.daysOfTheWeek?.first, let weekday = Weekday(rawValue: first.dayOfTheWeek.rawValue) {
-            let ordinal = first.weekNumber != 0 ? first.weekNumber : rule.setPositions?.first?.intValue ?? 0
+        if let first = weekdays.first, let weekday = Weekday(rawValue: first.dayOfTheWeek.rawValue) {
+            if first.weekNumber != 0 && !positions.isEmpty { return nil }
+            let ordinal = first.weekNumber != 0 ? first.weekNumber : positions.first?.intValue ?? 0
             return ordinal == 0 ? nil : .months(interval: interval, on: .weekday(weekday, ordinal: ordinal))
         }
-        return .months(interval: interval, on: .day(start.day))
+        return positions.isEmpty ? .months(interval: interval, on: .day(start.day)) : nil
+    }
+
+    /// A yearly repeat here comes back on the date it started, so a rule that names other months, days or weeks
+    /// becomes non-repeating rather than skipping the occurrences it can't place.
+    private static func yearly(from rule: EKRecurrenceRule, interval: Int, start: LocalDateTime) -> RecurrenceRule.Frequency? {
+        let months = (rule.monthsOfTheYear ?? []).map(\.intValue)
+        let monthDays = (rule.daysOfTheMonth ?? []).map(\.intValue)
+        guard months.isEmpty || months == [start.month],
+              monthDays.isEmpty || monthDays == [start.day],
+              (rule.daysOfTheWeek ?? []).isEmpty, (rule.daysOfTheYear ?? []).isEmpty,
+              (rule.weeksOfTheYear ?? []).isEmpty, (rule.setPositions ?? []).isEmpty
+        else { return nil }
+        return .years(interval: interval)
     }
 
     private static func end(of rule: EKRecurrenceRule, start: LocalDateTime) -> RecurrenceRule.End {

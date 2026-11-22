@@ -13,6 +13,26 @@ struct UpNextSnapshot: Codable, Hashable, Sendable {
     var items: [Item] = []
     var dueCount = 0
 
+    /// What to show from a moment on: the reminders still to come, and how many are due by then.
+    struct Moment: Hashable, Sendable {
+        var date: Date
+        var items: [Item]
+        var dueCount: Int
+    }
+
+    /// One moment now, and one as each reminder comes round, when it moves up to due. The app only rewrites the
+    /// snapshot when it runs, so any reminder that has already gone off by `now` counts as due too. Otherwise a
+    /// widget reloaded later would drop the reminders that passed without adding them to the due count.
+    func moments(from now: Date) -> [Moment] {
+        let upcoming = items.filter { $0.date > now }
+        let due = dueCount + items.count - upcoming.count
+        var moments = [Moment(date: now, items: upcoming, dueCount: due)]
+        for (index, item) in upcoming.enumerated() {
+            moments.append(Moment(date: item.date, items: Array(upcoming.dropFirst(index + 1)), dueCount: due + index + 1))
+        }
+        return moments
+    }
+
     private static var url: URL? {
         AppGroup.containerURL?.appending(path: "up-next.json")
     }

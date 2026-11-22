@@ -122,7 +122,7 @@ struct SnoozeReminderIntent: AppIntent {
     @Parameter(title: "Reminder", requestValueDialog: "Which reminder?")
     var reminder: ReminderEntity
 
-    @Parameter(title: "Minutes", default: 10, requestValueDialog: "For how many minutes?")
+    @Parameter(title: "Minutes", default: 10, inclusiveRange: (1, 1_440), requestValueDialog: "For how many minutes?")
     var minutes: Int
 
     static var parameterSummary: some ParameterSummary {
@@ -130,26 +130,43 @@ struct SnoozeReminderIntent: AppIntent {
     }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
-        let coordinator = AppServices.shared.coordinator
-        let snoozed = await coordinator.snooze(reminder.id, until: .now.addingTimeInterval(TimeInterval(max(1, minutes) * 60)))
-        await coordinator.settle()
+        let services = AppServices.shared
+        // Snoozing one that hasn't gone off yet would pull it forward to ring in a few minutes instead.
+        guard let spec = services.store.reminder(id: reminder.id),
+              SnoozeReminderIntent.canSnooze(services.store.status(of: spec))
+        else { return .result(dialog: "\(reminder.title) isn't due yet.") }
+        let used = IntentMinutes.clamped(minutes, to: IntentMinutes.snoozeRange)
+        let snoozed = await services.coordinator.snooze(reminder.id, until: .now.addingTimeInterval(IntentMinutes.seconds(used)))
+        await services.coordinator.settle()
         guard snoozed else { return .result(dialog: "\(reminder.title) can't be snoozed.") }
-        return .result(dialog: "Snoozed \(reminder.title) for \(minutes) minutes.")
+        return .result(dialog: "Snoozed \(reminder.title) for \(used) minutes.")
+    }
+
+    /// Due, or already snoozed and so pushed back once more.
+    static func canSnooze(_ status: ReminderStatus) -> Bool {
+        status.section == .due || status.snoozedUntil != nil
     }
 }
 
-struct StartTimerIntent: AppIntent {
+/// A timer started from Siri or Shortcuts runs with the app in the background, and iOS only lets a Live Activity
+/// start from there when the intent says it's one that shows one.
+struct StartTimerIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Start Timer"
     static let description = IntentDescription("Starts a saved timer, or a new one for the minutes you give.")
 
     @Parameter(title: "Timer")
     var timer: TimerEntity?
 
-    @Parameter(title: "Minutes", requestValueDialog: "For how many minutes?")
+    @Parameter(title: "Minutes", inclusiveRange: (1, 10_080), requestValueDialog: "For how many minutes?")
     var minutes: Int?
 
+    /// A saved timer runs for its own length, so Minutes only shows when there isn't one.
     static var parameterSummary: some ParameterSummary {
-        Summary("Start \(\.$timer) for \(\.$minutes) minutes")
+        When(\.$timer, .hasAnyValue) {
+            Summary("Start \(\.$timer)")
+        } otherwise: {
+            Summary("Start a timer for \(\.$minutes) minutes")
+        }
     }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -165,9 +182,26 @@ struct StartTimerIntent: AppIntent {
         } else {
             length = try await $minutes.requestValue()
         }
-        await services.timers.startQuick(duration: TimeInterval(max(1, length) * 60), message: "")
+        let used = IntentMinutes.clamped(length, to: IntentMinutes.timerRange)
+        await services.timers.startQuick(duration: IntentMinutes.seconds(used), message: "")
         await services.coordinator.settle()
-        return .result(dialog: "Started a timer for \(length) minutes.")
+        return .result(dialog: "Started a timer for \(used) minutes.")
+    }
+}
+
+/// Minutes said to Siri or typed into Shortcuts can be anything, so they're kept in range before they're used and
+/// before they're read back, which also stops a huge number overflowing when it's turned into seconds.
+enum IntentMinutes {
+    static let snoozeRange = 1...1_440
+    /// A timer can run for up to 7 days.
+    static let timerRange = 1...10_080
+
+    static func clamped(_ minutes: Int, to range: ClosedRange<Int>) -> Int {
+        min(max(minutes, range.lowerBound), range.upperBound)
+    }
+
+    static func seconds(_ minutes: Int) -> TimeInterval {
+        TimeInterval(minutes) * 60
     }
 }
 

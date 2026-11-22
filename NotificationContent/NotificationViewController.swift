@@ -8,9 +8,12 @@ import UserNotificationsUI
 final class NotificationViewController: UIViewController, UNNotificationContentExtension {
     func didReceive(_ notification: UNNotification) {
         let info = notification.request.content.userInfo
-        guard let notes = info["notes"] as? String,
+        guard let delivered = info["notes"] as? String,
               let id = (info["reminderID"] as? String).flatMap(UUID.init(uuidString:))
         else { return }
+        // The notification keeps the notes it was sent with, so ticks made here that the app hasn't taken in yet are
+        // laid on top. Without this, opening it again would show them unticked.
+        let notes = ChecklistTicks.pending(for: id).reduce(delivered) { notes, tick in tick.applied(to: notes) }
 
         children.forEach { child in
             child.willMove(toParent: nil)
@@ -41,7 +44,8 @@ private struct ChecklistView: View {
                 ForEach(Array(NotesChecklist.items(notes).enumerated()), id: \.offset) { index, item in
                     Button {
                         notes = NotesChecklist.toggleItem(at: index, in: notes)
-                        ChecklistTicks.append(ChecklistTick(reminderID: reminderID, itemIndex: index, isChecked: !item.isChecked))
+                        ChecklistTicks.append(ChecklistTick(
+                            reminderID: reminderID, itemIndex: index, isChecked: !item.isChecked, itemText: item.text))
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: item.isChecked ? "checkmark.circle.fill" : "circle")

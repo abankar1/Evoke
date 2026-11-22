@@ -53,6 +53,9 @@ struct SettingsView: View {
                     NavigationLink("Help") {
                         HelpView()
                     }
+                    NavigationLink("Privacy Policy") {
+                        PrivacyPolicyView()
+                    }
                     LabeledContent("Version", value: version)
                 }
                 #if DEBUG

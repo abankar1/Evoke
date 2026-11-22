@@ -37,15 +37,8 @@ struct UpNextProvider: TimelineProvider {
         completion(Timeline(entries: entries(from: UpNextSnapshot.load(), now: .now), policy: .atEnd))
     }
 
-    /// One entry now, and one as each reminder comes round, when it moves up to due.
     private func entries(from snapshot: UpNextSnapshot, now: Date) -> [UpNextEntry] {
-        let upcoming = snapshot.items.filter { $0.date > now }
-        var entries = [UpNextEntry(date: now, items: upcoming, dueCount: snapshot.dueCount)]
-        for (index, item) in upcoming.enumerated() {
-            entries.append(UpNextEntry(
-                date: item.date, items: Array(upcoming.dropFirst(index + 1)), dueCount: snapshot.dueCount + index + 1))
-        }
-        return entries
+        snapshot.moments(from: now).map { UpNextEntry(date: $0.date, items: $0.items, dueCount: $0.dueCount) }
     }
 }
 
