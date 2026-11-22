@@ -124,7 +124,7 @@ struct ReminderEditorView: View {
             .labelsHidden()
             switch draft.timing {
             case .time:
-                DatePicker("When", selection: $draft.when)
+                RelativeDatePicker(title: "When", selection: $draft.when, calendar: store.calendar)
                     .onChange(of: draft.when) { old, new in
                         draft.moveStart(from: LocalDateTime(old, calendar: store.calendar), to: LocalDateTime(new, calendar: store.calendar))
                     }

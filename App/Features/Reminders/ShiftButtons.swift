@@ -67,8 +67,7 @@ struct NextAlertPicker: View {
         let latest = range.before.map { $0.addingTimeInterval(-60) } ?? .distantFuture
         let selection = Binding { date } set: { picked = min(max($0, earliest), latest) }
         VStack(spacing: 12) {
-            DatePicker(title, selection: selection, in: earliest...max(earliest, latest), displayedComponents: [.date, .hourAndMinute])
-                .transaction { $0.animation = nil }
+            RelativeDatePicker(title: title, selection: selection, range: earliest...max(earliest, latest), calendar: store.calendar)
             ShiftButtons { shift in
                 range.allows(ReminderActions.applying(shift, to: date, calendar: store.calendar), now: .now)
             } onShift: { shift in
