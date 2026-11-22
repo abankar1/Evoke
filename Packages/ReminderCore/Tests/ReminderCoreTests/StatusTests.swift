@@ -340,6 +340,61 @@ struct ReminderActionsTests {
         #expect(second.states.first?.occurrence == local(2026, 6, 10))
     }
 
+    @Test func doneOnOneHourlyOccurrenceLeavesTheRepeatedHoursOtherOneDue() throws {
+        // Hourly from midnight on the day New York's clocks go back, so 1:00 comes round twice.
+        let hourly = reminder(start: local(2026, 11, 1, 0, 0), rule: RecurrenceRule(.hours(interval: 1)))
+        let firstOne = utc("2026-11-01T05:00:00Z")
+        let secondOne = utc("2026-11-01T06:00:00Z")
+        let done = ReminderActions.markDone(hourly, states: [], now: firstOne.addingTimeInterval(300), calendar: newYork)
+        #expect(done.states.map(\.occurrence) == [local(2026, 11, 1, 1, 0)])
+        let before = ReminderTimeline.status(of: hourly, states: done.states, now: firstOne.addingTimeInterval(600), calendar: newYork)
+        #expect(before.nextDate == secondOne)
+        let after = ReminderTimeline.status(of: hourly, states: done.states, now: secondOne.addingTimeInterval(300), calendar: newYork)
+        #expect(after.section == .due)
+        #expect(after.occurrence?.date == secondOne)
+        // Snoozing and then finishing the second one leaves the first as it was.
+        let snoozed = try #require(ReminderActions.snooze(
+            hourly, states: done.states, until: secondOne.addingTimeInterval(900), now: secondOne.addingTimeInterval(300),
+            calendar: newYork))
+        #expect(snoozed.states.first?.occurrence.isSecondInstance == true)
+        let states = done.states + snoozed.states
+        let second = ReminderActions.markDone(hourly, states: states, now: secondOne.addingTimeInterval(1_200), calendar: newYork)
+        #expect(second.states.map(\.occurrence.isSecondInstance) == [true])
+    }
+
+    @Test func snoozingAgainWhileTheNextOccurrenceIsShownActsOnTheSnoozedOne() throws {
+        let hourly = reminder(start: local(2026, 6, 10, 9, 0), rule: RecurrenceRule(.hours(interval: 1)))
+        let first = try #require(ReminderActions.snooze(
+            hourly, states: [], until: at(2026, 6, 10, 10, 2), now: at(2026, 6, 10, 9, 2), calendar: newYork))
+        #expect(first.states.first?.occurrence == local(2026, 6, 10, 9, 0))
+        // 10:00 comes before the snooze ends, so it's what the list shows.
+        let shown = ReminderTimeline.status(of: hourly, states: first.states, now: at(2026, 6, 10, 9, 3), calendar: newYork)
+        #expect(shown.occurrence?.local == local(2026, 6, 10, 10, 0))
+        let again = try #require(ReminderActions.snooze(
+            hourly, states: first.states, until: at(2026, 6, 10, 9, 13), now: at(2026, 6, 10, 9, 3), calendar: newYork))
+        #expect(again.states.first?.occurrence == local(2026, 6, 10, 9, 0))
+        #expect(again.states.first?.snoozeCount == 2)
+        let back = ReminderTimeline.status(of: hourly, states: again.states, now: at(2026, 6, 10, 9, 14), calendar: newYork)
+        #expect(back.section == .due)
+        #expect(back.occurrence?.local == local(2026, 6, 10, 9, 0))
+    }
+
+    @Test func doneLeavesOlderMissedSnoozesAndMovesOutOfDone() {
+        let spec = reminder(start: local(2026, 6, 1), rule: .daily)
+        let now = at(2026, 6, 10, 9, 5)
+        let snoozed = OccurrenceState(reminderID: spec.id, occurrence: local(2026, 6, 8), snoozedUntil: at(2026, 6, 8, 9, 10), snoozeCount: 1)
+        let moved = OccurrenceState(reminderID: spec.id, occurrence: local(2026, 6, 9), movedTo: at(2026, 6, 9, 10))
+        let change = ReminderActions.markDone(spec, states: [snoozed, moved], now: now, calendar: newYork)
+        #expect(Set(change.states.map(\.occurrence)) == [local(2026, 6, 8), local(2026, 6, 9), local(2026, 6, 10)])
+        #expect(change.states.filter { $0.doneAt != nil }.map(\.occurrence) == [local(2026, 6, 10)])
+        #expect(change.states.allSatisfy { $0.snoozedUntil == nil && $0.movedTo == nil })
+        // Only today is listed as done, and the missed ones don't come back as due.
+        let done = ReminderList.groups(reminders: [spec], states: change.states, show: .done, now: now, calendar: newYork)
+        #expect(done.flatMap(\.rows).map(\.doneOccurrence) == [local(2026, 6, 10)])
+        let status = ReminderTimeline.status(of: spec, states: change.states, now: now, calendar: newYork)
+        #expect(status.section == .upcoming)
+    }
+
     @Test func aToDoCantBeSnoozed() {
         #expect(ReminderActions.snooze(ReminderSpec(title: "Tea"), states: [], until: at(2026, 6, 11), now: at(2026, 6, 10), calendar: newYork) == nil)
     }
@@ -460,6 +515,16 @@ struct QuickTimesTests {
 
     @Test func aWholeMinuteStaysPut() {
         #expect(QuickTimes.options(now: at(2026, 6, 10, 9, 0), calendar: newYork)[0].start == local(2026, 6, 10, 9, 10))
+    }
+
+    @Test func quickTimesAfterTheClocksGoBackAreStillAhead() {
+        // 1:55 the first time round on the day New York's clocks go back.
+        let now = utc("2026-11-01T05:55:00Z")
+        let options = QuickTimes.options(now: now, calendar: newYork)
+        #expect(options[0].start.date(in: newYork) == now.addingTimeInterval(600))
+        #expect(options[1].start.date(in: newYork) == now.addingTimeInterval(3_600))
+        let spec = reminder(start: options[0].start)
+        #expect(ReminderTimeline.status(of: spec, states: [], now: now, calendar: newYork).section == .today)
     }
 
     @Test func tomorrowCrossesTheMonth() {

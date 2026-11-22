@@ -15,7 +15,8 @@ public struct RecurrenceRule: Hashable, Codable, Sendable {
     public enum MonthlyPattern: Hashable, Codable, Sendable {
         /// A day of the month; days past the month's end (29–31) fall on its last day.
         case day(Int)
-        /// The `ordinal`-th such weekday (1…5), or the last one (-1). Months without it are skipped.
+        /// The `ordinal`-th such weekday (1…5), or counting back from the last one (-1 is the last, -2 the one
+        /// before, down to -5). Months without it are skipped.
         case weekday(Weekday, ordinal: Int)
         case lastDay
     }
@@ -29,10 +30,14 @@ public struct RecurrenceRule: Hashable, Codable, Sendable {
 
     public var frequency: Frequency
     public var end: End
+    /// The day an every-N-weeks rule counts its weeks from. Saving it with the rule keeps the reminder on the same
+    /// weeks if the phone's First Day of Week setting later changes; when it's missing, the calendar's is used.
+    public var weekStart: Weekday?
 
-    public init(_ frequency: Frequency, end: End = .never) {
+    public init(_ frequency: Frequency, end: End = .never, weekStart: Weekday? = nil) {
         self.frequency = frequency
         self.end = end
+        self.weekStart = weekStart
     }
 
     public static let daily = RecurrenceRule(.days(interval: 1))
@@ -144,7 +149,8 @@ public enum RecurrenceEngine {
             if day > latestDay { return false }
             defer { index += 1 }
             guard day >= earliestDay else { return true }
-            let local = LocalDateTime(day, hour: start.hour, minute: start.minute)
+            // The first day is the start itself, which may be the second run through a repeated hour.
+            let local = day == firstDay ? start : LocalDateTime(day, hour: start.hour, minute: start.minute)
             let date = local.date(in: calendar)
             if date > through { return false }
             if date >= from { result.append(Occurrence(index: index, local: local, date: date)) }
@@ -162,7 +168,8 @@ public enum RecurrenceEngine {
         case .weeks(let interval, let on):
             let step = max(1, interval)
             let chosen = on.isEmpty ? WeekdaySet([firstDay.weekday]) : on
-            let weekStart = firstDay.adding(days: -((firstDay.weekday.rawValue - calendar.firstWeekday + 7) % 7))
+            let firstWeekday = rule.weekStart?.rawValue ?? calendar.firstWeekday
+            let weekStart = firstDay.adding(days: -((firstDay.weekday.rawValue - firstWeekday + 7) % 7))
             periods: for period in 0..<maxPeriods {
                 let base = weekStart.adding(days: period * step * 7)
                 for offset in 0..<7 {
@@ -211,7 +218,11 @@ public enum RecurrenceEngine {
         case .weekday(let weekday, let ordinal):
             let firstOfMonth = LocalDate(year: year, month: month, day: 1).weekday
             let first = 1 + (weekday.rawValue - firstOfMonth.rawValue + 7) % 7
-            if ordinal < 0 { return first + (length - first) / 7 * 7 }
+            if (-5 ... -1).contains(ordinal) {
+                // Counting back from the last one: -2 is the second to last, a week before it.
+                let day = first + (length - first) / 7 * 7 + (ordinal + 1) * 7
+                return day >= 1 ? day : nil
+            }
             let day = first + (ordinal - 1) * 7
             return (1...5).contains(ordinal) && day <= length ? day : nil
         }

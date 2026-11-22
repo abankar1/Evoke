@@ -109,7 +109,8 @@ public struct ReminderChange: Hashable, Sendable {
 
 public enum ReminderActions {
     /// Completes a one-off reminder. For a repeating one, completes `occurrence` (by default the current one) and
-    /// any older snoozes still waiting, and the whole reminder if that was the last occurrence.
+    /// any older snoozes or moves still waiting, and the whole reminder if that was the last occurrence. Older ones
+    /// that already went off are cleared rather than completed, so they don't show in Done.
     public static func markDone(
         _ reminder: ReminderSpec, states: [OccurrenceState], occurrence: LocalDateTime? = nil, now: Date,
         calendar: Calendar
@@ -128,12 +129,23 @@ public enum ReminderActions {
             return ReminderChange(reminder: updated)
         }
 
-        var changed = mine.filter { $0.occurrence < target && $0.doneAt == nil && ($0.snoozedUntil != nil || $0.movedTo != nil) }
-        changed.append(mine.first { $0.occurrence == target } ?? OccurrenceState(reminderID: reminder.id, occurrence: target))
-        for index in changed.indices {
-            changed[index].doneAt = now
-            changed[index].snoozedUntil = nil
+        var changed: [OccurrenceState] = []
+        for var older in mine where older.occurrence < target && older.doneAt == nil
+            && (older.snoozedUntil != nil || older.movedTo != nil) {
+            if (older.snoozedUntil ?? .distantPast) > now || (older.movedTo ?? .distantPast) > now {
+                // Still waiting to go off, so Done covers it too.
+                older.doneAt = now
+            } else {
+                // Already went off and was missed: it isn't done, but it shouldn't come back as due either.
+                older.movedTo = nil
+            }
+            older.snoozedUntil = nil
+            changed.append(older)
         }
+        var current = mine.first { $0.occurrence == target } ?? OccurrenceState(reminderID: reminder.id, occurrence: target)
+        current.doneAt = now
+        current.snoozedUntil = nil
+        changed.append(current)
 
         let pinned = trigger.resolvedCalendar(calendar)
         let after = target.date(in: pinned).addingTimeInterval(1)
@@ -150,7 +162,14 @@ public enum ReminderActions {
     ) -> ReminderChange? {
         guard case .time = reminder.trigger, !reminder.isCompleted else { return nil }
         let mine = states.filter { $0.reminderID == reminder.id }
-        let current = ReminderTimeline.status(of: reminder, states: mine, now: now, calendar: calendar).occurrence?.local
+        let status = ReminderTimeline.status(of: reminder, states: mine, now: now, calendar: calendar)
+        var current = status.occurrence?.local
+        // While a snooze is waiting, the status can point at the next occurrence because that comes first, but
+        // snoozing again is about the one that already went off.
+        if status.section != .due, let until = status.snoozedUntil,
+           let waiting = mine.first(where: { $0.doneAt == nil && $0.snoozedUntil == until }) {
+            current = waiting.occurrence
+        }
         guard let target = occurrence ?? current else { return nil }
         var state = mine.first { $0.occurrence == target } ?? OccurrenceState(reminderID: reminder.id, occurrence: target)
         state.snoozedUntil = until
@@ -358,7 +377,8 @@ public enum QuickTimes {
     public static func options(
         now: Date, calendar: Calendar, morningHour: Int = 9, eveningHour: Int = 18
     ) -> [QuickTime] {
-        // Times are whole minutes, so round up rather than land a few seconds short.
+        // Times are whole minutes, so round up rather than land a few seconds short. Just after the clocks go back
+        // the result is marked as the second run through the repeated hour, so it isn't read as an hour ago.
         func after(minutes: Int) -> LocalDateTime {
             LocalDateTime(now.addingTimeInterval(TimeInterval(minutes * 60 + 59)), calendar: calendar)
         }

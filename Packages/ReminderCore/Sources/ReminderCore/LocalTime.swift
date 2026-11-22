@@ -136,45 +136,72 @@ public struct LocalDate: Hashable, Codable, Sendable, Comparable, CustomStringCo
 
 /// A wall-clock date and time with no time zone ("floating"). It names an instant only against a calendar, so a
 /// 9:00 reminder stays at 9:00 when the phone changes time zone.
-public struct LocalDateTime: Hashable, Codable, Sendable, Comparable, CustomStringConvertible {
+public struct LocalDateTime: Hashable, Sendable, Comparable, CustomStringConvertible {
     public var year: Int
     public var month: Int
     public var day: Int
     public var hour: Int
     public var minute: Int
+    /// When the clocks go back, the times just before the change come round twice. This marks the second time
+    /// round, so that an hourly reminder's 1:00 before the change and its 1:00 after it are told apart.
+    public var isSecondInstance: Bool
 
-    public init(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0) {
+    public init(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0, isSecondInstance: Bool = false) {
         self.year = year
         self.month = month
         self.day = day
         self.hour = hour
         self.minute = minute
+        self.isSecondInstance = isSecondInstance
     }
 
     public init(_ date: LocalDate, hour: Int, minute: Int) {
         self.init(year: date.year, month: date.month, day: date.day, hour: hour, minute: minute)
     }
 
-    /// The wall-clock time of `date` in `calendar`'s time zone (seconds dropped).
+    /// The wall-clock time of `date` in `calendar`'s time zone (seconds dropped), marked as the second instance when
+    /// `date` is in the second run through a repeated stretch of time.
     public init(_ date: Date, calendar: Calendar) {
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         self.init(
             year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1,
             hour: parts.hour ?? 0, minute: parts.minute ?? 0)
+        // Only a time shortly after the clocks went back can be a repeat, so most dates skip the slower check.
+        let zone = calendar.timeZone
+        guard zone.secondsFromGMT(for: date.addingTimeInterval(-3 * 3_600)) > zone.secondsFromGMT(for: date) else { return }
+        // The first instance of this wall-clock time is a minute or more before `date`, so `date` is the second.
+        isSecondInstance = self.date(in: calendar) < date.addingTimeInterval(-60)
     }
 
     public var localDate: LocalDate { LocalDate(year: year, month: month, day: day) }
 
     /// The instant this time names in `calendar`'s time zone. A time skipped by a daylight-saving jump resolves to
-    /// the end of the gap (02:30 → 03:00); a repeated time resolves to its first instance.
+    /// the end of the gap (02:30 → 03:00); a repeated time resolves to its first instance, or to its second when it
+    /// is marked as that.
     public func date(in calendar: Calendar) -> Date {
         let dayStart = localDate.startOfDay(in: calendar)
-        return calendar.nextDate(
+        let found = calendar.nextDate(
             after: dayStart.addingTimeInterval(-1),
             matching: DateComponents(hour: hour, minute: minute, second: 0),
             matchingPolicy: .nextTime,
             repeatedTimePolicy: .first,
-            direction: .forward) ?? dayStart
+            direction: .forward)
+        let zone = calendar.timeZone
+        guard let found, LocalDate(found, calendar: calendar) == localDate else {
+            // When the clocks skip only part of an hour (Lord Howe Island goes 2:00 → 2:30), Foundation jumps a whole
+            // day ahead, so the end of the gap is taken from the clock change itself.
+            if let change = zone.nextDaylightSavingTimeTransition(after: dayStart.addingTimeInterval(-1)),
+               LocalDate(change, calendar: calendar) == localDate {
+                return change
+            }
+            return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))
+                ?? dayStart
+        }
+        guard isSecondInstance, let change = zone.nextDaylightSavingTimeTransition(after: found) else { return found }
+        // Foundation's own option for the second instance gets half-hour changes wrong, so step past the change by
+        // however far the clocks went back, as long as this time really does come round again.
+        let second = found.addingTimeInterval(TimeInterval(zone.secondsFromGMT(for: found) - zone.secondsFromGMT(for: change)))
+        return second > found && second >= change ? second : found
     }
 
     /// Wall-clock arithmetic: 23:30 plus 45 minutes is 00:15 the next day, whatever the time zone does.
@@ -186,10 +213,44 @@ public struct LocalDateTime: Hashable, Codable, Sendable, Comparable, CustomStri
     }
 
     public static func < (a: LocalDateTime, b: LocalDateTime) -> Bool {
-        (a.year, a.month, a.day, a.hour, a.minute) < (b.year, b.month, b.day, b.hour, b.minute)
+        // The second run through a repeated hour comes after all of the first, but before the next hour.
+        (a.year, a.month, a.day, a.hour, a.isSecondInstance ? 1 : 0, a.minute)
+            < (b.year, b.month, b.day, b.hour, b.isSecondInstance ? 1 : 0, b.minute)
     }
 
-    public var description: String { String(format: "%04d-%02d-%02dT%02d:%02d", year, month, day, hour, minute) }
+    /// Also the key an occurrence is stored and scheduled under, so the second instance needs a different one.
+    public var description: String {
+        String(format: "%04d-%02d-%02dT%02d:%02d", year, month, day, hour, minute) + (isSecondInstance ? " (2nd)" : "")
+    }
+}
+
+extension LocalDateTime: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case year, month, day, hour, minute, isSecondInstance
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            year: try container.decode(Int.self, forKey: .year),
+            month: try container.decode(Int.self, forKey: .month),
+            day: try container.decode(Int.self, forKey: .day),
+            hour: try container.decode(Int.self, forKey: .hour),
+            minute: try container.decode(Int.self, forKey: .minute),
+            isSecondInstance: try container.decodeIfPresent(Bool.self, forKey: .isSecondInstance) ?? false)
+    }
+
+    /// The marker is written only when set, so data saved before it existed reads the same and nearly every time
+    /// saved now encodes exactly as it did before.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(year, forKey: .year)
+        try container.encode(month, forKey: .month)
+        try container.encode(day, forKey: .day)
+        try container.encode(hour, forKey: .hour)
+        try container.encode(minute, forKey: .minute)
+        if isSecondInstance { try container.encode(true, forKey: .isSecondInstance) }
+    }
 }
 
 extension Calendar {

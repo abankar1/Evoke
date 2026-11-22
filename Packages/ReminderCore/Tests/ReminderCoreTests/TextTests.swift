@@ -50,6 +50,13 @@ struct NotesChecklistTests {
         #expect(NotesChecklist.toggleItem(at: 5, in: notes) == notes)
     }
 
+    @Test func tickingOneItemLeavesTheOtherLinesAsWritten() {
+        let notes = "Packing\n* [ ] Bag\n    - [ ] Socks\n    - [x] Shirts\n+ [ ] Passport"
+        #expect(NotesChecklist.toggleItem(at: 0, in: notes) == "Packing\n* [x] Bag\n    - [ ] Socks\n    - [x] Shirts\n+ [ ] Passport")
+        #expect(NotesChecklist.setItem(at: 2, isChecked: false, in: notes) == "Packing\n* [ ] Bag\n    - [ ] Socks\n    - [ ] Shirts\n+ [ ] Passport")
+        #expect(NotesChecklist.toggleItem(at: 0, in: "\t[X] Bare") == "\t[ ] Bare")
+    }
+
     @Test func previewSkipsBlankLinesAndMarkers() {
         #expect(NotesChecklist.preview("\n\n- [x] Call Sam\nMore") == "Call Sam")
         #expect(NotesChecklist.preview("  Plain  ") == "Plain")

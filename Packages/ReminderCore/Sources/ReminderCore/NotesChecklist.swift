@@ -71,25 +71,31 @@ public enum NotesChecklist {
         }.joined(separator: "\n")
     }
 
-    /// Flips the `index`-th item (counting items only). Line endings are normalized to `\n`.
+    /// Flips the `index`-th item (counting items only). Only its box changes; line endings are normalized to `\n`.
     public static func toggleItem(at index: Int, in notes: String) -> String {
-        var itemIndex = -1
-        return lines(notes).map { line -> String in
-            guard case .item(var item) = line else { return render(line) }
-            itemIndex += 1
-            if itemIndex == index { item.isChecked.toggle() }
-            return render(.item(item))
-        }.joined(separator: "\n")
+        updatingItem(at: index, in: notes) { !$0 }
     }
 
-    /// Ticks or unticks the `index`-th item (counting items only). Line endings are normalized to `\n`.
+    /// Ticks or unticks the `index`-th item (counting items only). Only its box changes; line endings are
+    /// normalized to `\n`.
     public static func setItem(at index: Int, isChecked: Bool, in notes: String) -> String {
+        updatingItem(at: index, in: notes) { _ in isChecked }
+    }
+
+    /// Gives the `index`-th item the tick `change` picks. Every other line is kept exactly as written, so ticking
+    /// one item never loses the indentation or bullets of the rest.
+    private static func updatingItem(at index: Int, in notes: String, _ change: (Bool) -> Bool) -> String {
         var itemIndex = -1
-        return lines(notes).map { line -> String in
-            guard case .item(var item) = line else { return render(line) }
+        return notes.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { line -> String in
+            guard case .item(let item) = parse(line) else { return String(line) }
             itemIndex += 1
-            if itemIndex == index { item.isChecked = isChecked }
-            return render(.item(item))
+            let isChecked = change(item.isChecked)
+            guard itemIndex == index, isChecked != item.isChecked else { return String(line) }
+            // Find the box the same way `parse` does, and swap only the mark inside it.
+            var rest = line.drop(while: { $0 == " " || $0 == "\t" })
+            if let bullet = bullets.first(where: { rest.hasPrefix($0) }) { rest = rest.dropFirst(bullet.count) }
+            let mark = rest.index(after: rest.startIndex)
+            return line[..<mark] + (isChecked ? "x" : " ") + line[line.index(after: mark)...]
         }.joined(separator: "\n")
     }
 

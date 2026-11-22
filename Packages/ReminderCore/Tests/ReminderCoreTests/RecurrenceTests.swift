@@ -33,6 +33,55 @@ struct LocalTimeTests {
         #expect(local(2026, 11, 1, 1, 30).date(in: newYork) == utc("2026-11-01T05:30:00Z"))
     }
 
+    @Test func theSecondInstanceOfARepeatedTimeResolvesAfterTheChange() {
+        var second = local(2026, 11, 1, 1, 30)
+        second.isSecondInstance = true
+        #expect(second.date(in: newYork) == utc("2026-11-01T06:30:00Z"))
+        #expect(LocalDateTime(utc("2026-11-01T06:30:00Z"), calendar: newYork) == second)
+        #expect(LocalDateTime(utc("2026-11-01T05:30:00Z"), calendar: newYork) == local(2026, 11, 1, 1, 30))
+        #expect(local(2026, 11, 1, 1, 59) < second && second < local(2026, 11, 1, 2, 0))
+        #expect(second.description != local(2026, 11, 1, 1, 30).description)
+        // Outside a repeated hour the mark changes nothing.
+        var ordinary = local(2026, 10, 27, 1, 30)
+        ordinary.isSecondInstance = true
+        #expect(ordinary.date(in: newYork) == local(2026, 10, 27, 1, 30).date(in: newYork))
+    }
+
+    @Test func aHalfHourRepeatHasItsOwnSecondInstance() {
+        // Lord Howe Island goes back from 2:00 to 1:30 on 2026-04-05.
+        let lordHowe = Calendar.reminders(timeZone: TimeZone(identifier: "Australia/Lord_Howe")!, firstWeekday: 1)
+        var second = LocalDateTime(year: 2026, month: 4, day: 5, hour: 1, minute: 45)
+        #expect(second.date(in: lordHowe) == utc("2026-04-04T14:45:00Z"))
+        second.isSecondInstance = true
+        #expect(second.date(in: lordHowe) == utc("2026-04-04T15:15:00Z"))
+        #expect(LocalDateTime(utc("2026-04-04T15:15:00Z"), calendar: lordHowe) == second)
+    }
+
+    @Test func aHalfHourGapResolvesToItsEndOnTheSameDay() {
+        // Lord Howe Island goes forward from 2:00 to 2:30 on 2026-10-04.
+        let lordHowe = Calendar.reminders(timeZone: TimeZone(identifier: "Australia/Lord_Howe")!, firstWeekday: 1)
+        let endOfGap = utc("2026-10-03T15:30:00Z")
+        #expect(LocalDateTime(year: 2026, month: 10, day: 4, hour: 2, minute: 0).date(in: lordHowe) == endOfGap)
+        #expect(LocalDateTime(year: 2026, month: 10, day: 4, hour: 2, minute: 15).date(in: lordHowe) == endOfGap)
+        #expect(LocalDateTime(year: 2026, month: 10, day: 4, hour: 2, minute: 45).date(in: lordHowe) == utc("2026-10-03T15:45:00Z"))
+        let found = RecurrenceEngine.occurrences(
+            start: LocalDateTime(year: 2026, month: 10, day: 3, hour: 2, minute: 0), rule: .daily, calendar: lordHowe,
+            from: utc("2026-10-02T00:00:00Z"), through: .distantFuture, limit: 3)
+        #expect(found.map(\.date) == [utc("2026-10-02T15:30:00Z"), endOfGap, utc("2026-10-04T15:00:00Z")])
+    }
+
+    @Test func theSecondInstanceSurvivesEncoding() throws {
+        var second = local(2026, 11, 1, 1, 30)
+        second.isSecondInstance = true
+        let decoded = try JSONDecoder().decode(LocalDateTime.self, from: JSONEncoder().encode(second))
+        #expect(decoded == second)
+        // Ordinary times encode as they always have.
+        let plain = try JSONEncoder().encode(local(2026, 11, 1, 1, 30))
+        #expect(!String(decoding: plain, as: UTF8.self).contains("isSecondInstance"))
+        let old = Data(#"{"year":2026,"month":11,"day":1,"hour":1,"minute":30}"#.utf8)
+        #expect(try JSONDecoder().decode(LocalDateTime.self, from: old) == local(2026, 11, 1, 1, 30))
+    }
+
     @Test func ordinaryTimesResolveExactly() {
         #expect(local(2026, 10, 27, 0, 0).date(in: newYork) == utc("2026-10-27T04:00:00Z"))
         #expect(local(2026, 10, 27, 23, 59).date(in: newYork) == utc("2026-10-28T03:59:00Z"))
@@ -97,6 +146,25 @@ struct RecurrenceEngineTests {
         #expect(dates.map(\.local) == [local(2026, 11, 1), local(2026, 11, 15)])
     }
 
+    @Test func aSavedWeekStartOutranksTheCalendars() {
+        // Saved with Sunday as the first day, the rule stays on the same weeks after the phone switches to Monday.
+        let monday = Calendar.reminders(timeZone: newYork.timeZone, firstWeekday: 2)
+        let rule = RecurrenceRule(.weeks(interval: 2, on: [.sunday]), weekStart: .sunday)
+        let dates = RecurrenceEngine.occurrences(
+            start: local(2026, 10, 27), rule: rule, calendar: monday, from: at(2026, 10, 27),
+            through: .distantFuture, limit: 2)
+        #expect(dates.map(\.local) == [local(2026, 11, 8), local(2026, 11, 22)])
+    }
+
+    @Test func rulesSavedWithoutAWeekStartStillDecode() throws {
+        let rule = RecurrenceRule(.weeks(interval: 2, on: [.sunday]))
+        let data = try JSONEncoder().encode(rule)
+        #expect(!String(decoding: data, as: UTF8.self).contains("weekStart"))
+        #expect(try JSONDecoder().decode(RecurrenceRule.self, from: data) == rule)
+        let saved = RecurrenceRule(.weeks(interval: 2, on: [.sunday]), weekStart: .monday)
+        #expect(try JSONDecoder().decode(RecurrenceRule.self, from: JSONEncoder().encode(saved)) == saved)
+    }
+
     @Test func monthlyOnThe31stFallsOnTheLastDay() {
         let rule = RecurrenceRule(.months(interval: 1, on: .day(31)))
         #expect(series(rule, local(2027, 1, 31)) == [
@@ -124,6 +192,16 @@ struct RecurrenceEngineTests {
         #expect(series(rule, local(2026, 10, 27), count: 3) == [
             local(2026, 10, 30), local(2026, 11, 27), local(2026, 12, 25),
         ])
+    }
+
+    @Test func negativeOrdinalsCountBackFromTheLast() {
+        // June 2026 has Mondays on the 1st, 8th, 15th, 22nd and 29th.
+        #expect(RecurrenceEngine.day(of: .weekday(.monday, ordinal: -1), year: 2026, month: 6) == 29)
+        #expect(RecurrenceEngine.day(of: .weekday(.monday, ordinal: -2), year: 2026, month: 6) == 22)
+        #expect(RecurrenceEngine.day(of: .weekday(.monday, ordinal: -5), year: 2026, month: 6) == 1)
+        // July 2026 has only four Mondays, so it has no fifth to last.
+        #expect(RecurrenceEngine.day(of: .weekday(.monday, ordinal: -5), year: 2026, month: 7) == nil)
+        #expect(RecurrenceEngine.day(of: .weekday(.monday, ordinal: -6), year: 2026, month: 6) == nil)
     }
 
     @Test func aFifthWeekdaySkipsMonthsWithoutOne() {
@@ -198,6 +276,10 @@ struct RecurrenceEngineTests {
             utc("2026-11-01T06:00:00Z"), utc("2026-11-01T07:00:00Z"),
         ])
         #expect(found.map(\.local.hour) == [0, 1, 1, 2])
+        // The two 1:00s are different occurrences, so they need different identities.
+        #expect(found.map(\.local.isSecondInstance) == [false, false, true, false])
+        #expect(Set(found.map(\.local)).count == 4)
+        #expect(found.map { $0.local.date(in: newYork) } == found.map(\.date))
     }
 
     @Test func dailyRulesKeepTheWallClockThroughFallBack() {
