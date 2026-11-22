@@ -33,9 +33,8 @@ final class BackupService {
 
     func refreshList() {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        // The names start with the time, so name order is age order.
         backups = files.filter { $0.pathExtension == BackupCodec.backupExtension }
-            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+            .sorted { BackupCodec.isNewer($0.lastPathComponent, than: $1.lastPathComponent) }
     }
 
     func makeEnvelope() -> BackupEnvelope {
@@ -50,13 +49,12 @@ final class BackupService {
     func backUpNow() throws -> URL {
         let data = try BackupCodec.encode(makeEnvelope())
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let name = BackupCodec.suggestedFileName(for: now(), calendar: store.calendar)
-        let file = directory.appending(path: name)
+        let file = directory.appending(path: unusedName(in: directory))
         try data.write(to: file, options: .atomic)
         settings.lastBackupDate = now()
         pruneOldBackups()
         refreshList()
-        copyToChosenFolder(data, name: name)
+        copyToChosenFolder(data)
         return file
     }
 
@@ -67,11 +65,23 @@ final class BackupService {
         _ = try? backUpNow()
     }
 
-    /// Replaces everything with what's in the backup. The current data is saved first, so this can be undone.
-    func restore(_ envelope: BackupEnvelope) {
-        _ = try? backUpNow()
+    /// Replaces everything with what's in the backup. The current data is saved first, so this can be undone, and if
+    /// that save fails nothing is replaced and the error is thrown.
+    func replaceEverything(with envelope: BackupEnvelope) throws {
+        try backUpNow()
         timers.replaceAll(with: envelope.timers)
         store.replaceAll(with: envelope)
+    }
+
+    /// The same, for callers with nowhere to show the error. False means nothing was replaced.
+    @discardableResult
+    func restore(_ envelope: BackupEnvelope) -> Bool {
+        do {
+            try replaceEverything(with: envelope)
+            return true
+        } catch {
+            return false
+        }
     }
 
     func restore(from url: URL) throws {
@@ -80,7 +90,7 @@ final class BackupService {
         let envelope = try BackupCodec.decode(try Data(contentsOf: url))
         // A shared reminder is the same format, and restoring one would wipe everything else.
         guard envelope.kind == .backup else { throw BackupCodec.Failure.notABackup }
-        restore(envelope)
+        try replaceEverything(with: envelope)
     }
 
     func chooseFolder(_ url: URL) {
@@ -114,19 +124,31 @@ final class BackupService {
         let copies = files.filter {
             $0.pathExtension == BackupCodec.backupExtension && $0.lastPathComponent.hasPrefix("Nudge Backup ")
         }
-        for old in copies.sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).dropFirst(Self.keptBackups) {
+        let newestFirst = copies.sorted { BackupCodec.isNewer($0.lastPathComponent, than: $1.lastPathComponent) }
+        for old in newestFirst.dropFirst(Self.keptBackups) {
             try? FileManager.default.removeItem(at: old)
         }
     }
 
-    private func copyToChosenFolder(_ data: Data, name: String) {
+    /// The name for a backup made now, numbered if one from this minute is already in `folder`. Writing replaces a
+    /// file of the same name, and two restores in a minute would otherwise lose the data saved before the first.
+    private func unusedName(in folder: URL) -> String {
+        var copy = 1
+        while true {
+            let name = BackupCodec.suggestedFileName(for: now(), calendar: store.calendar, copy: copy)
+            if !FileManager.default.fileExists(atPath: folder.appending(path: name).path(percentEncoded: false)) { return name }
+            copy += 1
+        }
+    }
+
+    private func copyToChosenFolder(_ data: Data) {
         guard let bookmark = settings.backupFolderBookmark else { return }
         var isStale = false
         do {
             let folder = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
             let isScoped = folder.startAccessingSecurityScopedResource()
             defer { if isScoped { folder.stopAccessingSecurityScopedResource() } }
-            try data.write(to: folder.appending(path: name), options: .atomic)
+            try data.write(to: folder.appending(path: unusedName(in: folder)), options: .atomic)
             pruneOldCopies(in: folder)
             if isStale { settings.backupFolderBookmark = try? folder.bookmarkData() }
             folderProblem = nil

@@ -98,6 +98,47 @@ struct BackupServiceTests {
         #expect(safetyNet.reminders.map(\.title).contains("Added later"))
     }
 
+    @Test func twoBackupsInTheSameMinuteAreBothKept() throws {
+        fill()
+        let first = try backups.backUpNow()
+        let second = try backups.backUpNow()
+        #expect(first != second)
+        #expect(backups.backups.map(\.lastPathComponent) == [second, first].map(\.lastPathComponent))
+    }
+
+    @Test func restoringTwiceInAMinuteKeepsWhatWasThereBeforeTheFirst() throws {
+        fill()
+        let file = try backups.backUpNow()
+        store.save(ReminderSpec(title: "Added later"))
+        try backups.restore(from: file)
+        try backups.restore(from: file)
+        let saved = try backups.backups.map { try BackupCodec.decode(try Data(contentsOf: $0)) }
+        #expect(saved.contains { $0.reminders.map(\.title).contains("Added later") })
+    }
+
+    @Test func theChosenFolderKeepsBothCopiesFromTheSameMinute() throws {
+        fill()
+        let folder = FileManager.default.temporaryDirectory.appending(path: "folder-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        backups.chooseFolder(folder)
+        try backups.backUpNow()
+        try backups.backUpNow()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).count == 2)
+    }
+
+    @Test func nothingIsReplacedWhenTheSafetyNetCantBeSaved() throws {
+        fill()
+        // A file where the backups folder should be, so the safety-net backup can't be written.
+        let blocked = FileManager.default.temporaryDirectory.appending(path: "blocked-\(UUID().uuidString)")
+        try Data("x".utf8).write(to: blocked)
+        let clock = clock
+        let stuck = BackupService(store: store, timers: timers, settings: settings, directory: blocked, now: { clock.date })
+        #expect(throws: (any Error).self) { try stuck.replaceEverything(with: BackupEnvelope(exportedAt: clock.date)) }
+        #expect(!stuck.restore(BackupEnvelope(exportedAt: clock.date)))
+        #expect(store.reminders().map(\.title) == ["Bins"])
+        #expect(timers.savedTimers().map(\.title) == ["Eggs"])
+    }
+
     @Test func onlyTheLastSevenAreKept() throws {
         fill()
         for _ in 0..<10 {
@@ -194,7 +235,7 @@ struct BackupServiceTests {
         let spec = TimerSpec(title: "Eggs", kind: .countdown(duration: 300), alertStyle: .notification)
         timers.save(spec)
         await timers.start(id: spec.id)
-        backups.restore(BackupEnvelope(exportedAt: clock.date, timers: [spec]))
+        try backups.replaceEverything(with: BackupEnvelope(exportedAt: clock.date, timers: [spec]))
         #expect(timers.notificationEntries().isEmpty)
         #expect(timers.savedTimers().map(\.id) == [spec.id])
     }
