@@ -24,6 +24,8 @@ struct ReminderDraft {
     var preAlarmMinutes: [Int]
     var nag: Nag?
     var dayMinder: DayMinder?
+    /// Typed in the checklist's Add Item field without pressing Return. Saving still keeps it.
+    var newChecklistItem = ""
 
     private let timeZoneID: String?
 
@@ -73,7 +75,7 @@ struct ReminderDraft {
     func applied(to spec: ReminderSpec, calendar: Calendar) -> ReminderSpec {
         var updated = spec
         updated.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        updated.notes = notes
+        updated.notes = notesWithNewItem
         updated.categoryID = categoryID
         updated.alertStyle = alertStyle
         updated.soundID = soundID
@@ -91,6 +93,69 @@ struct ReminderDraft {
             updated.trigger = .none
         }
         return updated
+    }
+
+    /// The draft's changes laid over `current`, the reminder as it's stored now, for an editor that opened on
+    /// `original`. Whatever the editor left alone keeps what happened to it meanwhile, such as being marked done
+    /// or having checklist items ticked from an alert.
+    func applied(to current: ReminderSpec, openedAs original: ReminderSpec, calendar: Calendar) -> ReminderSpec {
+        let edited = applied(to: original, calendar: calendar)
+        var merged = current
+        if edited.title != original.title { merged.title = edited.title }
+        if edited.notes != original.notes { merged.notes = edited.notes }
+        if edited.categoryID != original.categoryID { merged.categoryID = edited.categoryID }
+        if edited.alertStyle != original.alertStyle { merged.alertStyle = edited.alertStyle }
+        if edited.soundID != original.soundID { merged.soundID = edited.soundID }
+        if edited.snoozeMinutes != original.snoozeMinutes { merged.snoozeMinutes = edited.snoozeMinutes }
+        if edited.trigger != original.trigger { merged.trigger = edited.trigger }
+        return merged
+    }
+
+    private var notesWithNewItem: String {
+        let text = newChecklistItem.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, NotesChecklist.isChecklist(notes) else { return notes }
+        return NotesChecklist.notes(from: NotesChecklist.items(notes) + [ChecklistItem(text: text, isChecked: false)])
+    }
+
+    /// Keeps the repeat in step when the start moves. A weekly or monthly repeat picked from the old start's
+    /// weekday or day of the month would otherwise skip the new start, and an end the start has now passed would
+    /// leave nothing to alert. A repeat set up some other way is left as it is.
+    mutating func moveStart(from old: LocalDateTime, to new: LocalDateTime) {
+        guard var rule = recurrence, old != new else { return }
+        switch rule.frequency {
+        case .weeks(let interval, let days) where days == [old.localDate.weekday]:
+            rule.frequency = .weeks(interval: interval, on: [new.localDate.weekday])
+        case .months(let interval, let pattern):
+            if let moved = Self.monthlyPattern(pattern, movedFrom: old, to: new) {
+                rule.frequency = .months(interval: interval, on: moved)
+            }
+        default:
+            break
+        }
+        if case .onDate(let last) = rule.end, last < new.localDate {
+            rule.end = .onDate(new.localDate)
+        }
+        recurrence = rule
+    }
+
+    /// The same kind of match for the new start: its day, its weekday in the same place in the month, or the
+    /// last day. Its day of the month when the new start has no such match. Nil if `pattern` didn't come from
+    /// the old start.
+    private static func monthlyPattern(
+        _ pattern: RecurrenceRule.MonthlyPattern, movedFrom old: LocalDateTime, to new: LocalDateTime
+    ) -> RecurrenceRule.MonthlyPattern? {
+        guard RecurrenceRule.MonthlyPattern.choices(for: old).contains(pattern) else { return nil }
+        let choices = RecurrenceRule.MonthlyPattern.choices(for: new)
+        let match: RecurrenceRule.MonthlyPattern? = switch pattern {
+        case .day: nil
+        case .lastDay: choices.first { $0 == .lastDay }
+        case .weekday(_, let ordinal):
+            choices.first {
+                guard case .weekday(_, let newOrdinal) = $0 else { return false }
+                return (newOrdinal < 0) == (ordinal < 0)
+            }
+        }
+        return match ?? .day(new.day)
     }
 }
 

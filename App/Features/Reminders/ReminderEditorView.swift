@@ -98,7 +98,7 @@ struct ReminderEditorView: View {
                     draft.title = title.filter { !$0.isNewline }
                     isTitleFocused = false
                 }
-            NotesEditor(notes: $draft.notes)
+            NotesEditor(notes: $draft.notes, newItem: $draft.newChecklistItem)
         }
     }
 
@@ -112,6 +112,9 @@ struct ReminderEditorView: View {
             switch draft.timing {
             case .time:
                 DatePicker("When", selection: $draft.when)
+                    .onChange(of: draft.when) { old, new in
+                        draft.moveStart(from: LocalDateTime(old, calendar: store.calendar), to: LocalDateTime(new, calendar: store.calendar))
+                    }
                 NavigationLink {
                     RepeatEditorView(rule: $draft.recurrence, start: start)
                 } label: {
@@ -228,7 +231,14 @@ struct ReminderEditorView: View {
     }
 
     private func save() {
-        store.save(draft.applied(to: spec, calendar: store.calendar))
+        if isNew {
+            store.save(draft.applied(to: spec, calendar: store.calendar))
+        } else if let current = store.reminder(id: spec.id) {
+            // It may have been marked done, or had items ticked, from an alert while this was open. Saving the
+            // copy the editor started with would undo that.
+            store.save(draft.applied(to: current, openedAs: spec, calendar: store.calendar))
+        }
+        // Otherwise it was deleted meanwhile, and saving would bring it back.
         dismiss()
     }
 }
@@ -236,7 +246,8 @@ struct ReminderEditorView: View {
 /// Plain notes, or a list of tick boxes once they've been made into a checklist.
 private struct NotesEditor: View {
     @Binding var notes: String
-    @State private var newItem = ""
+    /// Kept in the draft, so Save adds it even if Return was never pressed.
+    @Binding var newItem: String
 
     var body: some View {
         if NotesChecklist.isChecklist(notes) {
@@ -264,7 +275,10 @@ private struct NotesEditor: View {
                         .foregroundStyle(item.isChecked ? Color.accentColor : .secondary)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(item.isChecked ? "Checked" : "Not checked")
+                // Named for its item, or VoiceOver reads the same words on every row.
+                .accessibilityLabel(item.text.isEmpty ? "Item" : item.text)
+                .accessibilityValue(item.isChecked ? "Checked" : "Not checked")
+                .accessibilityAddTraits(item.isChecked ? .isSelected : [])
                 TextField("Item", text: binding(forItemAt: index))
             }
         }
@@ -304,7 +318,8 @@ struct PreAlarmsView: View {
     @Binding var minutes: [Int]
 
     var body: some View {
-        List(Self.options, id: \.self) { option in
+        // Any other length it already has, like one imported from Apple's Reminders, so it can be turned off.
+        List(Array(Set(Self.options + minutes)).sorted(), id: \.self) { option in
             SelectionRow("\(RuleDescriber.duration(minutes: option)) before", isSelected: minutes.contains(option)) {
                 if let index = minutes.firstIndex(of: option) {
                     minutes.remove(at: index)

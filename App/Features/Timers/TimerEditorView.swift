@@ -207,7 +207,7 @@ private struct TimerStepEditor: View {
             }
             Section {
                 NavigationLink {
-                    SoundPickerView(selection: Binding { step.soundID ?? SoundID.appDefault } set: { step.soundID = $0 })
+                    SoundPickerView(selection: $step.soundID, inheritedName: "Same as Timer")
                 } label: {
                     LabeledContent("Sound", value: step.soundID.map(SoundCatalog.shared.name(id:)) ?? "Same as Timer")
                 }

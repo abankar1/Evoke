@@ -37,10 +37,16 @@ struct SuperSizeTimerView: View {
         .persistentSystemOverlays(.hidden)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-        .onChange(of: items.isEmpty) { _, isGone in
-            // A quick timer goes away when it's stopped.
-            if isGone { dismiss() }
+        .onChange(of: isOver) { _, isOver in
+            if isOver { dismiss() }
         }
+    }
+
+    /// Stopped, or finished and cleared away. A quick timer is deleted then, and a saved one goes back to idle,
+    /// where there's nothing left here to pause or stop.
+    private var isOver: Bool {
+        guard let item = items.first else { return true }
+        return TimerDisplay(kind: item.spec.kind, run: item.run, at: .now).phase == .idle
     }
 
     private func content(_ item: TimerItem, display: TimerDisplay) -> some View {
