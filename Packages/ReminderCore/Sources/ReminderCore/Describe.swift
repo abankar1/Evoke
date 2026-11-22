@@ -4,7 +4,11 @@ import Foundation
 public enum RuleDescriber {
     private static let shortNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     private static let longNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    private static let ordinals = [1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th"]
+    /// Negative ordinals count back from the month's last such weekday, the way the engine reads them.
+    private static let ordinals = [
+        1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th",
+        -1: "last", -2: "second-to-last", -3: "third-to-last", -4: "fourth-to-last", -5: "fifth-to-last",
+    ]
 
     public static func describe(_ rule: RecurrenceRule?, start: LocalDateTime) -> String {
         guard let rule else { return "Does not repeat" }

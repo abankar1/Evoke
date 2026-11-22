@@ -99,6 +99,15 @@ struct DescribeTests {
             == "Every 3 months on the 2nd Tuesday")
         let lastFriday = RecurrenceRule(.months(interval: 1, on: .weekday(.friday, ordinal: -1)), end: .afterOccurrences(6))
         #expect(RuleDescriber.describe(lastFriday, start: start) == "Monthly on the last Friday, 6 times")
+        // Counting back from the last one, as the engine does.
+        #expect(RuleDescriber.describe(RecurrenceRule(.months(interval: 1, on: .weekday(.monday, ordinal: -2))), start: start)
+            == "Monthly on the second-to-last Monday")
+        #expect(RuleDescriber.describe(RecurrenceRule(.months(interval: 2, on: .weekday(.sunday, ordinal: -3))), start: start)
+            == "Every 2 months on the third-to-last Sunday")
+        #expect(RuleDescriber.describe(RecurrenceRule(.months(interval: 1, on: .weekday(.monday, ordinal: -4))), start: start)
+            == "Monthly on the fourth-to-last Monday")
+        #expect(RuleDescriber.describe(RecurrenceRule(.months(interval: 1, on: .weekday(.monday, ordinal: -5))), start: start)
+            == "Monthly on the fifth-to-last Monday")
         let untilNewYear = RecurrenceRule(.days(interval: 1), end: .onDate(LocalDate(year: 2027, month: 1, day: 1)))
         #expect(RuleDescriber.describe(untilNewYear, start: start) == "Every day, until 2027-01-01")
     }

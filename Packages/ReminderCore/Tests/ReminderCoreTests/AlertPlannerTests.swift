@@ -600,12 +600,54 @@ struct AlertPlannerTests {
         #expect(fullUp.notificationRequestCount == 58)
         #expect(!fullUp.isTruncated)
 
+        // The two evening reminders due last give way, so the dentist and the sentinel both fit before they fire.
         let oneOff = reminder("Dentist", start: local(2026, 10, 27, 15, 0))
         let result = plan([minder] + evenings + [oneOff], at: at(2026, 10, 27, 7, 0))
-        #expect(result.notificationRequestCount <= 58)
+        #expect(result.notificationRequestCount == 58)
+        #expect(result.alerts.contains { $0.title == "Dentist" && $0.nextFireDate == at(2026, 10, 27, 15, 0) })
+        #expect(result.alerts.filter(isRepeating).count == 12)
         let sentinel = try #require(result.alerts.first { $0.kind == .sentinel })
-        #expect(sentinel.nextFireDate == at(2026, 10, 27, 15, 0))
+        #expect(sentinel.nextFireDate == at(2026, 10, 27, 21, 0))
         #expect(result.isTruncated)
+    }
+
+    @Test func aOneOffFarAheadDoesNotPushOutAWorkingRepeatingAlert() throws {
+        // Hourly on weekdays from 08:00 to 18:00 takes 55 requests, and three evening reminders the last three.
+        let minder = reminder(
+            "Move", start: local(2026, 10, 26, 8, 0), rule: .weekdays, dayMinder: DayMinder(everyMinutes: 60, durationMinutes: 600))
+        let evenings = [20, 21, 22].map { reminder("Evening \($0)", start: local(2026, 10, 1, $0, 0), rule: .daily) }
+        let lateEvening = at(2026, 10, 27, 22, 30)
+
+        // Months away: everything repeating stays, rather than 22:00 turning into "Open Nudge" every day.
+        let farOff = reminder("Passport", start: local(2027, 3, 15, 15, 0))
+        let kept = plan([minder] + evenings + [farOff], at: lateEvening)
+        #expect(kept.alerts.count == 14)
+        #expect(kept.alerts.allSatisfy(isRepeating))
+        #expect(kept.notificationRequestCount == 58)
+        #expect(kept.droppedCount == 1)
+
+        // Tomorrow: it comes before the evening reminders next fire, so they make room for it.
+        let tomorrow = reminder("Dentist", start: local(2026, 10, 28, 15, 0))
+        let result = plan([minder] + evenings + [tomorrow], at: lateEvening)
+        #expect(result.notificationRequestCount == 58)
+        #expect(result.alerts.contains { $0.title == "Dentist" && $0.nextFireDate == at(2026, 10, 28, 15, 0) })
+        #expect(result.alerts.contains { $0.title == "Evening 20" && isRepeating($0) })
+        let sentinel = try #require(result.alerts.first { $0.kind == .sentinel })
+        #expect(sentinel.nextFireDate == at(2026, 10, 28, 21, 0))
+    }
+
+    @Test func manyLongDayMindersPlanQuickly() {
+        // 48 slots a day each, nearly all of them turned down for want of room.
+        let minders = (0..<20).map {
+            reminder("Minder \($0)", start: local(2026, 10, 1, 6, $0), rule: .daily,
+                     dayMinder: DayMinder(everyMinutes: 15, durationMinutes: 720))
+        }
+        _ = plan(minders)
+        var result: PlanResult?
+        let elapsed = ContinuousClock().measure { result = plan(minders) }
+        #expect(elapsed < .milliseconds(100))
+        #expect(result?.notificationRequestCount == 58)
+        #expect(result?.isTruncated == true)
     }
 
     @Test func aLongPlanStaysWithinIOSLimits() {
