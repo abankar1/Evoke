@@ -106,6 +106,23 @@ struct BackupServiceTests {
         #expect(backups.backups.map(\.lastPathComponent) == [second, first].map(\.lastPathComponent))
     }
 
+    /// Once pruning has removed the minute's first, plain-named backup, the next one mustn't take that name back, or
+    /// it would sort as the oldest and be the next to go.
+    @Test func theNewestBackupStaysNewestAfterPruningInTheSameMinute() throws {
+        fill()
+        var newest: URL?
+        for _ in 0..<(BackupService.keptBackups + 2) {
+            newest = try backups.backUpNow()
+        }
+        let expected = BackupCodec.suggestedFileName(
+            for: clock.date, calendar: store.calendar, copy: BackupService.keptBackups + 2)
+        #expect(newest?.lastPathComponent == expected)
+        #expect(backups.backups.first?.lastPathComponent == expected)
+        #expect(backups.backups.count == BackupService.keptBackups)
+        let plain = BackupCodec.suggestedFileName(for: clock.date, calendar: store.calendar)
+        #expect(!backups.backups.map(\.lastPathComponent).contains(plain))
+    }
+
     @Test func restoringTwiceInAMinuteKeepsWhatWasThereBeforeTheFirst() throws {
         fill()
         let file = try backups.backUpNow()

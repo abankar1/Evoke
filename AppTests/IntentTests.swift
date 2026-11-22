@@ -17,6 +17,18 @@ struct IntentTests {
         #expect(IntentMinutes.seconds(Int.max) > 0)
     }
 
+    /// A burst of saves tells Siri the names once, after it's over.
+    @MainActor @Test func siriIsToldTheNamesOnceAfterABurstOfChanges() async throws {
+        var updates = 0
+        let updater = ShortcutNamesUpdater(delay: .milliseconds(50)) { updates += 1 }
+        for _ in 0..<5 { updater.namesMayHaveChanged() }
+        #expect(updates == 0)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(updates == 1)
+        updater.updateNow()
+        #expect(updates == 2)
+    }
+
     @Test func onlyADueOrSnoozedReminderCanBeSnoozed() {
         #expect(SnoozeReminderIntent.canSnooze(ReminderStatus(section: .due)))
         #expect(SnoozeReminderIntent.canSnooze(ReminderStatus(section: .today, snoozedUntil: .now.addingTimeInterval(600))))

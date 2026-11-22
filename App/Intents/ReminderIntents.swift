@@ -205,6 +205,39 @@ enum IntentMinutes {
     }
 }
 
+/// Siri only learns the names in phrases like "Start Eggs in Nudge" when told the timers or reminders have changed.
+/// Changes tend to come in bursts, such as a restore or a few quick edits, so it waits for a quiet moment and tells
+/// Siri once rather than after every save.
+@MainActor
+final class ShortcutNamesUpdater {
+    private let delay: Duration
+    private let update: @MainActor () -> Void
+    private var pending: Task<Void, Never>?
+
+    init(delay: Duration = .seconds(2), update: @escaping @MainActor () -> Void = { NudgeShortcuts.updateAppShortcutParameters() }) {
+        self.delay = delay
+        self.update = update
+    }
+
+    /// Something was saved. Each call pushes the update back, so a burst of them ends in one.
+    func namesMayHaveChanged() {
+        pending?.cancel()
+        pending = Task { [weak self, delay] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.pending = nil
+            self?.update()
+        }
+    }
+
+    /// At launch, when there's nothing to wait for.
+    func updateNow() {
+        pending?.cancel()
+        pending = nil
+        update()
+    }
+}
+
 struct NudgeShortcuts: AppShortcutsProvider {
     static var shortcutTileColor: ShortcutTileColor { .orange }
 

@@ -28,20 +28,28 @@ final class AlertCoordinator {
     var popup: AlertReference? {
         didSet {
             // It stays in the window it opened in, even if the user moves to another while it's up.
-            if oldValue == nil, popup != nil { popupWindow = activeWindow }
+            if popup == nil {
+                popupWindow = nil
+            } else if oldValue == nil {
+                popupWindow = bestWindow
+            }
         }
     }
-    /// The window that last came to the front. An iPad can have several Nudge windows, and the pop-up should open in
-    /// just one of them.
-    var activeWindow: UUID?
-    /// Where the pop-up shows. Nil if no window had come to the front yet, when any window may show it.
+    /// Where the pop-up shows. An iPad can have several Nudge windows, and the pop-up should be in just one of them.
+    /// Nil only before any window has come to the front, and then the first one that does takes it.
     private(set) var popupWindow: UUID?
+    /// Every open window, the one that came to the front most recently first.
+    @ObservationIgnored private var windows: [UUID] = []
+    /// The open windows that aren't in the background.
+    @ObservationIgnored private var foregroundWindows: Set<UUID> = []
 
     /// Running timers that alert through notifications, for the plan.
     @ObservationIgnored var timerEntries: () -> [TimerEntry] = { [] }
     /// Tells the timers to catch up, because a delivered alert means one may have finished.
     @ObservationIgnored var syncTimers: () -> Void = {}
     @ObservationIgnored var restartTimer: (UUID) async -> Void = { _ in }
+    /// Told whenever the reminders change, as well as the replan they start.
+    @ObservationIgnored var storeChanged: () -> Void = {}
 
     @ObservationIgnored private let store: ReminderStore
     @ObservationIgnored private let settings: AppSettings
@@ -86,10 +94,41 @@ final class AlertCoordinator {
         self.takeChecklistTicks = takeChecklistTicks
     }
 
-    /// A closed window can't show anything, so its pop-up moves to whichever window is in front.
+    // MARK: Windows
+
+    /// A window came to the front. A pop-up with nowhere on screen to show, because it opened before any window was
+    /// up or its window has gone to the background, comes here.
+    func windowBecameActive(_ window: UUID) {
+        windows.removeAll { $0 == window }
+        windows.insert(window, at: 0)
+        foregroundWindows.insert(window)
+        guard popup != nil else { return }
+        if let owner = popupWindow, foregroundWindows.contains(owner) { return }
+        popupWindow = window
+    }
+
+    /// A window went to the background. Its pop-up moves to another window still on screen, if there is one. If not,
+    /// as on iPhone, it stays put and is still there when the window comes back.
+    func windowWentToBackground(_ window: UUID) {
+        foregroundWindows.remove(window)
+        if popupWindow == window, let other = frontWindow { popupWindow = other }
+    }
+
+    /// A closed window can't show anything, so its pop-up moves to the window most recently in front.
     func windowClosed(_ window: UUID) {
-        if activeWindow == window { activeWindow = nil }
-        if popupWindow == window { popupWindow = activeWindow }
+        windows.removeAll { $0 == window }
+        foregroundWindows.remove(window)
+        if popupWindow == window { popupWindow = bestWindow }
+    }
+
+    /// The window most recently in front that's still on screen.
+    private var frontWindow: UUID? {
+        windows.first { foregroundWindows.contains($0) }
+    }
+
+    /// The window on screen most recently in front, or failing that the one most recently in front.
+    private var bestWindow: UUID? {
+        frontWindow ?? windows.first
     }
 
     static func saveUpNext(_ snapshot: UpNextSnapshot) {
@@ -105,7 +144,10 @@ final class AlertCoordinator {
 
     func start() {
         center.setCategories(NotificationBuilder.categories())
-        store.onChange = { [weak self] in self?.requestReplan() }
+        store.onChange = { [weak self] in
+            self?.requestReplan()
+            self?.storeChanged()
+        }
         // Calendar triggers hold on to the time zone they were made in, so a new one needs every request remade.
         for name in [UIApplication.significantTimeChangeNotification, .NSSystemTimeZoneDidChange] {
             observers.append(Task { [weak self] in

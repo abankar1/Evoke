@@ -16,6 +16,7 @@ final class AppServices {
     let backups: BackupService
 
     private let notificationResponder: NotificationResponder
+    private let shortcutNames = ShortcutNamesUpdater()
     private let isUITesting: Bool
 
     private init() {
@@ -35,7 +36,13 @@ final class AppServices {
         backups = BackupService(store: store, timers: timers, settings: settings)
         let coordinator = coordinator
         let timers = timers
-        timers.onChange = { coordinator.requestReplan() }
+        // Siri's phrases with a timer or reminder in them only know the names it was last told.
+        let shortcutNames = shortcutNames
+        timers.onChange = {
+            coordinator.requestReplan()
+            shortcutNames.namesMayHaveChanged()
+        }
+        coordinator.storeChanged = { shortcutNames.namesMayHaveChanged() }
         timers.settle = { await coordinator.settle() }
         coordinator.timerEntries = { timers.notificationEntries() }
         coordinator.syncTimers = { timers.sync() }
@@ -46,6 +53,7 @@ final class AppServices {
         UNUserNotificationCenter.current().delegate = notificationResponder
         timers.activate()
         coordinator.start()
+        shortcutNames.updateNow()
         backUpIfDue()
     }
 
