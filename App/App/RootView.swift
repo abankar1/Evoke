@@ -6,13 +6,15 @@ struct RootView: View {
     @Environment(AlertCoordinator.self) private var coordinator
     @Environment(ReminderStore.self) private var store
     @Environment(BackupService.self) private var backups
+    @Environment(\.scenePhase) private var scenePhase
 
+    /// Tells this window apart from others on an iPad, so only one of them shows the pop-up.
+    @State private var windowID = UUID()
     @State private var sharedFile: BackupEnvelope?
     @State private var backupFile: BackupEnvelope?
     @State private var showsUnreadableFile = false
 
     var body: some View {
-        @Bindable var coordinator = coordinator
         TabView {
             Tab("Reminders", systemImage: "bell") {
                 RemindersView()
@@ -25,8 +27,14 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .sheet(item: $coordinator.popup) { reference in
+        .sheet(item: popupHere) { reference in
             AlertPopupView(reference: reference)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { coordinator.activeWindow = windowID }
+        }
+        .onDisappear {
+            coordinator.windowClosed(windowID)
         }
         .onOpenURL(perform: open)
         .alert(sharedFileTitle, isPresented: isShowingSharedFile, presenting: sharedFile) { file in
@@ -52,6 +60,16 @@ struct RootView: View {
         "Add \"\(sharedFile?.reminders.first?.title ?? "Reminder")\"?"
     }
 
+    /// The pop-up, if it belongs to this window.
+    private var popupHere: Binding<AlertReference?> {
+        Binding {
+            let owner = coordinator.popupWindow
+            return owner == nil || owner == windowID ? coordinator.popup : nil
+        } set: {
+            coordinator.popup = $0
+        }
+    }
+
     private var isShowingSharedFile: Binding<Bool> {
         Binding { sharedFile != nil } set: { if !$0 { sharedFile = nil } }
     }
@@ -62,6 +80,8 @@ struct RootView: View {
 
     /// A reminder or backup opened from Mail, Files, AirDrop and so on.
     private func open(_ url: URL) {
+        // Only files are opened this way. Any other link, such as one using the app's own scheme, has nothing to read.
+        guard url.isFileURL else { return }
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url), let envelope = try? BackupCodec.decode(data) else {

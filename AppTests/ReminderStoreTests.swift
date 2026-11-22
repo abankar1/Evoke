@@ -95,18 +95,28 @@ struct ReminderStoreTests {
     }
 
     @Test func changingTheScheduleForgetsOccurrences() {
-        var spec = dailyReminder(startingDaysAgo: 3)
+        let spec = dailyReminder(startingDaysAgo: 3)
         store.save(spec)
         store.markDone(id: spec.id)
-        spec = dailyReminder(startingDaysAgo: 3)
-        var moved = store.reminder(id: store.reminders()[0].id)!
-        moved.trigger = spec.trigger
-        if case .time(var trigger) = moved.trigger {
-            trigger.preAlarmMinutes = [5]
-            moved.trigger = .time(trigger)
-        }
+        var moved = store.reminder(id: spec.id)!
+        moved.trigger = dailyReminder(startingDaysAgo: 2).trigger
         store.save(moved)
         #expect(store.occurrenceStates().isEmpty)
+    }
+
+    @Test func changingOnlyTheExtraAlertsKeepsOccurrences() throws {
+        let spec = dailyReminder(startingDaysAgo: 3)
+        store.save(spec)
+        store.markDone(id: spec.id)
+        let before = store.status(of: spec)
+        var edited = try #require(store.reminder(id: spec.id))
+        guard case .time(var trigger) = edited.trigger else { Issue.record("Not a time trigger"); return }
+        trigger.preAlarmMinutes = [10]
+        trigger.nag = Nag(intervalMinutes: 5, maxDurationMinutes: 60)
+        edited.trigger = .time(trigger)
+        store.save(edited)
+        #expect(store.occurrenceStates().count == 1)
+        #expect(store.status(of: edited).section == before.section)
     }
 
     @Test func editingTheTitleKeepsOccurrences() {
@@ -158,6 +168,18 @@ struct ReminderStoreTests {
         store.deleteCategory(id: category.id)
         #expect(store.categories().isEmpty)
         #expect(store.reminder(id: spec.id)?.categoryID == nil)
+    }
+
+    @Test func deletingACategoryKeepsItsTimers() throws {
+        let category = CategorySpec(name: "Work", colorHex: "#007AFF", symbolName: "briefcase.fill")
+        store.save(category)
+        let timer = TimerItem(spec: TimerSpec(title: "Focus", kind: .countdown(duration: 1_500), categoryID: category.id))
+        container.mainContext.insert(timer)
+        try container.mainContext.save()
+        store.deleteCategory(id: category.id)
+        let fetched = try #require(try container.mainContext.fetch(FetchDescriptor<TimerItem>()).first)
+        #expect(fetched.spec.title == "Focus")
+        #expect(fetched.spec.categoryID == nil)
     }
 
     @Test func categoriesKeepTheirOrder() {

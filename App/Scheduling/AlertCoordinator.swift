@@ -25,7 +25,17 @@ final class AlertCoordinator {
     /// Why iOS turned down a notification at the last replan, if it did.
     private(set) var lastNotificationProblem: String?
     /// The alert shown as a pop-up inside the app.
-    var popup: AlertReference?
+    var popup: AlertReference? {
+        didSet {
+            // It stays in the window it opened in, even if the user moves to another while it's up.
+            if oldValue == nil, popup != nil { popupWindow = activeWindow }
+        }
+    }
+    /// The window that last came to the front. An iPad can have several Nudge windows, and the pop-up should open in
+    /// just one of them.
+    var activeWindow: UUID?
+    /// Where the pop-up shows. Nil if no window had come to the front yet, when any window may show it.
+    private(set) var popupWindow: UUID?
 
     /// Running timers that alert through notifications, for the plan.
     @ObservationIgnored var timerEntries: () -> [TimerEntry] = { [] }
@@ -74,6 +84,12 @@ final class AlertCoordinator {
         self.isAppActive = isAppActive
         self.publishUpNext = publishUpNext
         self.takeChecklistTicks = takeChecklistTicks
+    }
+
+    /// A closed window can't show anything, so its pop-up moves to whichever window is in front.
+    func windowClosed(_ window: UUID) {
+        if activeWindow == window { activeWindow = nil }
+        if popupWindow == window { popupWindow = activeWindow }
     }
 
     static func saveUpNext(_ snapshot: UpNextSnapshot) {
@@ -177,20 +193,28 @@ final class AlertCoordinator {
         }
     }
 
+    private static let upNextHorizon: TimeInterval = 48 * 3_600
+    private static let upNextMinimum = 8
+    /// Keeps the file small, since the widget reads it on every reload.
+    private static let upNextLimit = 50
+
     /// Only when it's changed, because iOS rations how often a widget can reload.
     private func refreshUpNext() {
         let moment = now()
         let groups = ReminderList.groups(
             reminders: store.reminders(), states: store.occurrenceStates(), now: moment, calendar: store.calendar)
         let rows = groups.filter { $0.section == .today || $0.section == .upcoming }.flatMap(\.rows)
-        let items = rows.prefix(8).compactMap { row -> UpNextSnapshot.Item? in
-            guard let date = row.status.nextDate else { return nil }
+        // The widget drops each item as it passes and can't ask for more until the app runs again, which may not be
+        // for a day or so. So it gets everything in the next two days, and a few beyond that for a quiet spell.
+        let horizon = moment.addingTimeInterval(Self.upNextHorizon)
+        let items = rows.enumerated().compactMap { index, row -> UpNextSnapshot.Item? in
+            guard let date = row.status.nextDate, index < Self.upNextMinimum || date <= horizon else { return nil }
             return UpNextSnapshot.Item(
                 id: row.id, title: row.reminder.title.isEmpty ? "Reminder" : row.reminder.title, date: date,
                 isAlarm: row.reminder.alertStyle == .alarm)
-        }
+        }.prefix(Self.upNextLimit)
         let due = groups.first { $0.section == .due }?.rows.count ?? 0
-        let snapshot = UpNextSnapshot(items: items, dueCount: due)
+        let snapshot = UpNextSnapshot(items: Array(items), dueCount: due)
         guard snapshot != lastUpNext else { return }
         lastUpNext = snapshot
         publishUpNext(snapshot)
@@ -410,7 +434,9 @@ final class AlertCoordinator {
         if let reference {
             switch actionIdentifier {
             case UNNotificationDefaultActionIdentifier:
-                popup = reference
+                // A sheet the user left open would block the pop-up, which would then sit there unseen and keep any
+                // later ones from showing. The pop-up itself is a sheet, but it can be swapped for this one.
+                if popup != nil || !isSheetShowing() { popup = reference }
             case UNNotificationDismissActionIdentifier:
                 break
             default:

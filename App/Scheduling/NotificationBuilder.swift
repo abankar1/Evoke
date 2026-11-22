@@ -59,7 +59,7 @@ enum NotificationBuilder {
     static let reminderCategory = "REMINDER"
     /// The same buttons, with the notification extension showing the checklist above them.
     static let checklistCategory = "REMINDER_CHECKLIST"
-    /// Done only: a place has no time to snooze to.
+    /// Done only: a place has no time to snooze to, and a pre-alarm's snooze would leave its main alert where it was.
     static let placeCategory = "REMINDER_PLACE"
     static let placeChecklistCategory = "REMINDER_PLACE_CHECKLIST"
     static let timerCategory = "TIMER"
@@ -123,7 +123,12 @@ enum NotificationBuilder {
     ) -> [UNNotificationRequest] {
         let content = content(for: alert, notes: notes)
         // All of these are carried in the notification, so changing any of them has to replace the request.
-        let carried = [content.categoryIdentifier, content.userInfo[notesKey] as? String ?? "", SoundCatalog.shared.sound(id: alert.soundID)?.file ?? ""]
+        var carried = [content.categoryIdentifier, content.userInfo[notesKey] as? String ?? "", SoundCatalog.shared.sound(id: alert.soundID)?.file ?? ""]
+        // A repeating trigger keeps the time zone it was made in. iOS doesn't always tell the app when the zone
+        // changes, such as when it wasn't running, so the zone goes in the identifier and a new one replaces it.
+        if case .repeating = alert.trigger {
+            carried.append(calendar.timeZone.identifier)
+        }
         let version = ".\(StableID.uuid(carried.joined(separator: "\n")).uuidString.prefix(8))"
         switch alert.trigger {
         case .once(let date):
@@ -156,14 +161,14 @@ enum NotificationBuilder {
         content.sound = sound(id: alert.soundID)
         switch alert.owner {
         case .reminder(let id):
-            var isPlace = false
-            if case .location = alert.trigger { isPlace = true }
-            content.categoryIdentifier = isPlace ? placeCategory : reminderCategory
+            var isDoneOnly = alert.kind == .preAlarm
+            if case .location = alert.trigger { isDoneOnly = true }
+            content.categoryIdentifier = isDoneOnly ? placeCategory : reminderCategory
             // Keeps a run of nags in one stack.
             content.threadIdentifier = id.uuidString
             var info = AlertReference(reminderID: id, occurrence: alert.occurrence).userInfo
             if let text = notes(id), !NotesChecklist.items(text).isEmpty {
-                content.categoryIdentifier = isPlace ? placeChecklistCategory : checklistCategory
+                content.categoryIdentifier = isDoneOnly ? placeChecklistCategory : checklistCategory
                 info[notesKey] = text
             }
             content.userInfo = info

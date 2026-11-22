@@ -408,6 +408,43 @@ struct AlertCoordinatorTests {
         #expect(snapshot.dueCount == 1)
     }
 
+    @Test func theWidgetGetsEverythingInTheNextTwoDays() async throws {
+        var published: [UpNextSnapshot] = []
+        let coordinator = AlertCoordinator.forTesting(
+            store: store, settings: settings, center: center, now: { now }, publishUpNext: { published.append($0) })
+        coordinator.start()
+        await coordinator.settle()
+        for hour in 1...12 { store.save(reminder("Today \(hour)", hoursFromNow: hour)) }
+        for day in 3...12 { store.save(reminder("Later \(day)", hoursFromNow: day * 24)) }
+        await coordinator.settle()
+        let snapshot = try #require(published.last)
+        // All of today's, however many, but only a few of the far-off ones beyond the first eight rows.
+        #expect(snapshot.items.filter { $0.title.hasPrefix("Today") }.count == 12)
+        #expect(snapshot.items.filter { $0.title.hasPrefix("Later") }.isEmpty)
+    }
+
+    @Test func aQuietSpellStillShowsWhatsNext() async throws {
+        var published: [UpNextSnapshot] = []
+        let coordinator = AlertCoordinator.forTesting(
+            store: store, settings: settings, center: center, now: { now }, publishUpNext: { published.append($0) })
+        coordinator.start()
+        await coordinator.settle()
+        for day in 3...12 { store.save(reminder("Later \(day)", hoursFromNow: day * 24)) }
+        await coordinator.settle()
+        let snapshot = try #require(published.last)
+        #expect(snapshot.items.count == 8)
+    }
+
+    @Test func aPreAlarmNotificationOffersOnlyDone() async throws {
+        await started()
+        let spec = ReminderSpec(title: "Tea", trigger: .time(TimeTrigger(start: start(hoursFromNow: 2), preAlarmMinutes: [15])))
+        await save(spec)
+        let categories = center.requests.values.map { ($0.content.body, $0.content.categoryIdentifier) }
+        let preAlarm = try #require(categories.first { $0.0.contains("Coming up") })
+        #expect(preAlarm.1 == NotificationBuilder.placeCategory)
+        #expect(categories.contains { $0.1 == NotificationBuilder.reminderCategory })
+    }
+
     @Test func theWidgetIsLeftAloneWhenNothingChanged() async {
         var count = 0
         let coordinator = AlertCoordinator.forTesting(
@@ -635,6 +672,48 @@ struct AlertCoordinatorTests {
         let reference = AlertReference(reminderID: UUID(), occurrence: nil)
         await coordinator.handleResponse(actionIdentifier: UNNotificationDefaultActionIdentifier, reference: reference)
         #expect(coordinator.popup == reference)
+    }
+
+    @Test func tappingANotificationBehindAnOpenSheetLeavesNoPopUpWaiting() async {
+        let sheet = SheetFlag()
+        sheet.isShowing = true
+        let coordinator = AlertCoordinator.forTesting(
+            store: store, settings: settings, center: center, isSheetShowing: { sheet.isShowing })
+        coordinator.start()
+        let reference = AlertReference(reminderID: UUID(), occurrence: nil)
+        await coordinator.handleResponse(actionIdentifier: UNNotificationDefaultActionIdentifier, reference: reference)
+        #expect(coordinator.popup == nil)
+        // Once the sheet has gone, the next alert can have its pop-up.
+        sheet.isShowing = false
+        _ = coordinator.alertArrivedInForeground(reference)
+        await coordinator.settle()
+        #expect(coordinator.popup == reference)
+    }
+
+    @Test func tappingAnotherNotificationReplacesThePopUp() async {
+        let sheet = SheetFlag()
+        let coordinator = AlertCoordinator.forTesting(
+            store: store, settings: settings, center: center, isSheetShowing: { sheet.isShowing })
+        coordinator.start()
+        _ = coordinator.alertArrivedInForeground(AlertReference(reminderID: UUID(), occurrence: nil))
+        sheet.isShowing = true
+        let second = AlertReference(reminderID: UUID(), occurrence: nil)
+        await coordinator.handleResponse(actionIdentifier: UNNotificationDefaultActionIdentifier, reference: second)
+        #expect(coordinator.popup == second)
+    }
+
+    @Test func thePopUpOpensInTheWindowInFrontAndStaysThere() async {
+        await started()
+        let first = UUID()
+        let second = UUID()
+        coordinator.activeWindow = first
+        coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
+        #expect(coordinator.popupWindow == first)
+        coordinator.activeWindow = second
+        coordinator.popup = AlertReference(reminderID: UUID(), occurrence: nil)
+        #expect(coordinator.popupWindow == first)
+        coordinator.windowClosed(first)
+        #expect(coordinator.popupWindow == second)
     }
 
     @Test func swipingOneAwayChangesNothing() async {
@@ -1035,6 +1114,22 @@ struct AlarmSchedulingTests {
         #expect(again.when == .date(clock.addingTimeInterval(420)))
         #expect(again.button == .snooze(420))
         #expect(store.occurrenceStates().first { $0.reminderID == spec.id }?.snoozedUntil == clock.addingTimeInterval(420))
+    }
+
+    @Test func aRepeatingRequestIsReplacedInANewTimeZone() throws {
+        let newYork = Calendar.reminders(timeZone: try #require(TimeZone(identifier: "America/New_York")))
+        let london = Calendar.reminders(timeZone: try #require(TimeZone(identifier: "Europe/London")))
+        let start = LocalDateTime(Date.now.addingTimeInterval(3_600), calendar: newYork)
+        let spec = ReminderSpec(title: "Pills", trigger: .time(TimeTrigger(start: start, recurrence: .daily)))
+        let alert = try #require(AlertPlanner.plan(PlannerInput(reminders: [spec], now: .now, calendar: newYork)).alerts.first {
+            if case .repeating = $0.trigger { return true }
+            return false
+        })
+        let before = NotificationBuilder.requests(for: alert, calendar: newYork).map(\.identifier)
+        let after = NotificationBuilder.requests(for: alert, calendar: london).map(\.identifier)
+        #expect(!before.isEmpty)
+        #expect(Set(before).isDisjoint(with: after))
+        #expect(NotificationBuilder.requests(for: alert, calendar: newYork).map(\.identifier) == before)
     }
 
     @Test func aReferenceSurvivesAsAToken() throws {

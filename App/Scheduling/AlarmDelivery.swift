@@ -15,8 +15,17 @@ struct ExistingAlarm: Hashable, Sendable {
         case waiting, countingDown, paused, ringing
     }
 
+    /// Where a countdown stands by AlarmKit's own clock, which knows when Pause, Resume or Repeat was pressed even if
+    /// the app wasn't running then.
+    enum Clock: Hashable, Sendable {
+        case countingDown(start: Date, end: Date)
+        case paused(remaining: TimeInterval)
+    }
+
     var id: UUID
     var state: State
+    /// Nil when iOS doesn't say, in which case the app goes by when it noticed the change.
+    var clock: Clock?
 
     /// False once it's ringing, counting down or paused, when it can't be taken away from under the user.
     var isWaiting: Bool { state == .waiting }
@@ -140,15 +149,39 @@ struct SystemAlarmClient: AlarmClient {
     }
 
     func alarms() -> [ExistingAlarm] {
-        ((try? AlarmManager.shared.alarms) ?? []).map { alarm in
+        let clocks = Self.clocks()
+        return ((try? AlarmManager.shared.alarms) ?? []).map { alarm in
             let state: ExistingAlarm.State = switch alarm.state {
             case .countdown: .countingDown
             case .paused: .paused
             case .alerting: .ringing
             default: .waiting
             }
-            return ExistingAlarm(id: alarm.id, state: state)
+            // Only trusted when it agrees with the alarm, since the card can lag a moment behind it.
+            var clock = clocks[alarm.id]
+            switch (state, clock) {
+            case (.countingDown, .countingDown?), (.paused, .paused?): break
+            default: clock = nil
+            }
+            return ExistingAlarm(id: alarm.id, state: state, clock: clock)
         }
+    }
+
+    /// The countdowns AlarmKit is showing on the Lock Screen, which carry its exact start and end times.
+    private static func clocks() -> [UUID: ExistingAlarm.Clock] {
+        var clocks: [UUID: ExistingAlarm.Clock] = [:]
+        for activity in Activity<AlarmAttributes<ReminderAlarmMetadata>>.activities {
+            let state = activity.content.state
+            switch state.mode {
+            case .countdown(let countdown):
+                clocks[state.alarmID] = .countingDown(start: countdown.startDate, end: countdown.fireDate)
+            case .paused(let paused):
+                clocks[state.alarmID] = .paused(remaining: max(0, paused.totalCountdownDuration - paused.previouslyElapsedDuration))
+            default:
+                break
+            }
+        }
+        return clocks
     }
 
     func cancel(_ id: UUID) {
