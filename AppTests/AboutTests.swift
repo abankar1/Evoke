@@ -7,7 +7,12 @@ struct AboutTests {
     @Test func thePrivacyPolicyShipsWithTheApp() throws {
         let policy = try #require(PrivacyPolicy.load())
         #expect(policy.sections.contains { $0.heading == "Permissions, and why Nudge asks" })
-        #expect(policy.sections.contains { $0.body.contains("SUPPORT_EMAIL") })
+        #expect(policy.sections.contains { $0.heading == "Contact" && $0.body.contains("github.com/abankar1/Evoke/issues") })
+        // Text left to fill in before release, like SUPPORT_EMAIL, TODO or [Company], would ship as it is.
+        for section in policy.sections {
+            let text = section.heading + "\n" + section.body
+            #expect(!text.contains(#/\b[A-Z]+(_[A-Z]+)+\b|\bTODO\b|\bTBD\b|\[[A-Za-z ]+\]/#), "\(section.heading)")
+        }
     }
 
     @Test func headingsSplitTheTextAndTheTitleIsLeftOut() {

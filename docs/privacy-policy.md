@@ -37,4 +37,4 @@ If this policy changes, the new version will be in the app and here, with a new 
 
 ## Contact
 
-For questions about privacy, email SUPPORT_EMAIL.
+For questions or problems, open an issue at [github.com/abankar1/Evoke/issues](https://github.com/abankar1/Evoke/issues).

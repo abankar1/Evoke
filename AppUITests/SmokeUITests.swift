@@ -130,7 +130,10 @@ final class SmokeUITests: XCTestCase {
         let notes = app.textFields["Notes"]
         notes.tap()
         notes.typeText("Milk\nEggs")
-        app.buttons["Make Checklist"].tap()
+        // Tapped with the keyboard still up, as people do. The field has to let go before the checklist is made.
+        let makeChecklist = app.buttons["Make Checklist"]
+        XCTAssertTrue(makeChecklist.waitForExistence(timeout: 5))
+        makeChecklist.tap()
         XCTAssertTrue(app.buttons["Make Plain Notes"].waitForExistence(timeout: 5))
         // Each tick box is named for its item, with whether it's ticked as its value.
         let milk = app.buttons["Milk"]
@@ -144,7 +147,7 @@ final class SmokeUITests: XCTestCase {
         newItem.typeText("Bread")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Shopping"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["1 of 3 items done"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["1 of 3 items done"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -204,7 +207,7 @@ final class SmokeUITests: XCTestCase {
         title.typeText("Plank")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Plank"].waitForExistence(timeout: 5))
-        app.buttons["Start"].firstMatch.tap()
+        timerRowButton("Start", title: "Plank").tap()
         XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 5))
 
         app.staticTexts["Plank"].tap()
@@ -262,7 +265,7 @@ final class SmokeUITests: XCTestCase {
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Stretch"].exists)
-        app.buttons["Start"].firstMatch.tap()
+        timerRowButton("Start", title: "Stretch").tap()
         XCTAssertTrue(app.staticTexts["Running"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Stretch"].exists)
         // These run on the real system, so a timer left going would stay on the Lock Screen.
@@ -330,6 +333,13 @@ final class SmokeUITests: XCTestCase {
     @MainActor
     private func tab(_ name: String) -> XCUIElement {
         app.buttons[name].firstMatch
+    }
+
+    /// A button in one timer's row. The Quick Timer section has a big Start button of its own, so a bare query can
+    /// land on that one instead.
+    @MainActor
+    private func timerRowButton(_ name: String, title: String) -> XCUIElement {
+        app.cells.containing(NSPredicate(format: "label == %@", title)).buttons[name]
     }
 
     /// A row that shows a value, whose label reads "Repeat, Never".

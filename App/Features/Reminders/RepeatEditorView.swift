@@ -99,6 +99,19 @@ struct RepeatEditorView: View {
         }
         .navigationTitle("Repeat")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            let repaired = Self.endingNoEarlier(than: start, rule)
+            if repaired != rule { rule = repaired }
+        }
+    }
+
+    /// A rule saved before end dates were held to the start can end earlier. The Last Day picker can't go back that
+    /// far, so it would show the start while the earlier date stayed saved. Moving the end to the start makes the
+    /// two the same, as moving the start past the end already does.
+    static func endingNoEarlier(than start: LocalDateTime, _ rule: RecurrenceRule?) -> RecurrenceRule? {
+        guard var rule, case .onDate(let last) = rule.end, last < start.localDate else { return rule }
+        rule.end = .onDate(start.localDate)
+        return rule
     }
 
     private var customSection: some View {
