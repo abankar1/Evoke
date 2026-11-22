@@ -112,14 +112,11 @@ struct RemindersView: View {
                         editor = EditorRequest(spec: spec, isNew: true)
                     })
             }
-            // Glass, like the top. With the keyboard up the list would show through the time buttons, so it's solid then.
+            // The tip and the field float on their own glass. With the keyboard up the list would show through the time
+            // buttons, so there's a solid backing then.
             .background {
                 if isQuickAdding {
                     Color(.systemGroupedBackground)
-                        .ignoresSafeArea()
-                } else {
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
                         .ignoresSafeArea()
                 }
             }
@@ -408,7 +405,7 @@ private struct QuickAddBar: View {
                 .onSubmit { addWithDefaultTime() }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .floatingGlass(in: .capsule, interactive: true)
                 .padding(.horizontal)
         }
         .padding(.top, isFocused ? 12 : 0)
