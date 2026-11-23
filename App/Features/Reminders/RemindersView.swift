@@ -92,6 +92,8 @@ struct RemindersView: View {
             if coordinator.notificationAccess == .denied {
                 notificationsOffSection
             }
+            // MOCK: remove after the editing option is chosen.
+            if EditOptionsMock.isShown { EditOptionsMockSection() }
             if !groups.isEmpty {
                 TipView(swipeTip)
                     .glassTip()
@@ -106,7 +108,8 @@ struct RemindersView: View {
             }
         }
         .overlay {
-            if list.isLoaded, groups.isEmpty {
+            // MOCK: drop the last check after the editing option is chosen.
+            if list.isLoaded, groups.isEmpty, !EditOptionsMock.isShown {
                 EmptyListOverlay(quickAdd: quickAdd) { emptyState }
             }
         }
