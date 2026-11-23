@@ -82,6 +82,16 @@ public enum NotesChecklist {
         updatingItem(at: index, in: notes) { _ in isChecked }
     }
 
+    /// Every item unticked, ready for a repeating reminder's next time. Notes with nothing ticked come back exactly
+    /// as they were.
+    public static func unticked(_ notes: String) -> String {
+        var result = notes
+        for (index, item) in items(notes).enumerated() where item.isChecked {
+            result = setItem(at: index, isChecked: false, in: result)
+        }
+        return result
+    }
+
     /// Gives the `index`-th item the tick `change` picks. Every other line is kept exactly as written, so ticking
     /// one item never loses the indentation or bullets of the rest.
     private static func updatingItem(at index: Int, in notes: String, _ change: (Bool) -> Bool) -> String {

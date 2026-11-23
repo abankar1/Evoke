@@ -14,6 +14,53 @@ struct ReminderDraftTests {
         #expect(ReminderDraft(spec: spec, calendar: calendar).applied(to: spec, calendar: calendar) == spec)
     }
 
+    // A repeating reminder that started on the 10th, opened on the 14th: the editor shows it from there.
+    private var tenTimes: ReminderSpec {
+        ReminderSpec(title: "Pills", trigger: .time(TimeTrigger(
+            start: start, recurrence: RecurrenceRule(.days(interval: 1), end: .afterOccurrences(10)))))
+    }
+    private var fromTheFourteenth: TimeTrigger {
+        TimeTrigger(
+            start: LocalDateTime(year: 2026, month: 6, day: 14, hour: 9, minute: 30),
+            recurrence: RecurrenceRule(.days(interval: 1), end: .afterOccurrences(6)))
+    }
+
+    @Test func aRepeatingReminderShownFromALaterRepeatComesBackIdenticalWhenLeftAlone() {
+        // One reminder throughout: each new one gets its own id.
+        let spec = tenTimes
+        let draft = ReminderDraft(spec: spec, calendar: calendar, shownFrom: fromTheFourteenth)
+        #expect(draft.when == fromTheFourteenth.start.date(in: calendar))
+        #expect(draft.applied(to: spec, openedAs: spec, calendar: calendar) == spec)
+    }
+
+    @Test func aNewTimeStartsFromTheRepeatShown() {
+        var draft = ReminderDraft(spec: tenTimes, calendar: calendar, shownFrom: fromTheFourteenth)
+        draft.when = LocalDateTime(year: 2026, month: 6, day: 14, hour: 10, minute: 0).date(in: calendar)
+        let saved = draft.applied(to: tenTimes, openedAs: tenTimes, calendar: calendar)
+        #expect(saved.trigger == .time(TimeTrigger(
+            start: LocalDateTime(year: 2026, month: 6, day: 14, hour: 10, minute: 0),
+            recurrence: RecurrenceRule(.days(interval: 1), end: .afterOccurrences(6)))))
+    }
+
+    @Test func newExtraAlertsAloneKeepTheStoredStart() {
+        var draft = ReminderDraft(spec: tenTimes, calendar: calendar, shownFrom: fromTheFourteenth)
+        draft.preAlarmMinutes = [10]
+        let saved = draft.applied(to: tenTimes, openedAs: tenTimes, calendar: calendar)
+        #expect(saved.trigger == .time(TimeTrigger(
+            start: start, recurrence: RecurrenceRule(.days(interval: 1), end: .afterOccurrences(10)), preAlarmMinutes: [10])))
+    }
+
+    @Test func aMovedOneOffIsShownWhereItWentAndKeepsItsOwnTimeWhenLeftAlone() {
+        let stored = ReminderSpec(title: "Call", trigger: .time(TimeTrigger(start: start)))
+        let moved = TimeTrigger(start: LocalDateTime(year: 2026, month: 6, day: 10, hour: 11, minute: 0))
+        var draft = ReminderDraft(spec: stored, calendar: calendar, shownFrom: moved)
+        #expect(draft.when == moved.start.date(in: calendar))
+        draft.title = "Call Mum"
+        let saved = draft.applied(to: stored, openedAs: stored, calendar: calendar)
+        #expect(saved.trigger == stored.trigger)
+        #expect(saved.title == "Call Mum")
+    }
+
     @Test func aPinnedTimeZoneSurvivesEditing() {
         let trigger = TimeTrigger(start: start, timeZoneID: "Asia/Tokyo")
         let spec = ReminderSpec(title: "Call", trigger: .time(trigger))

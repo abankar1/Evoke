@@ -11,8 +11,8 @@ struct ReminderEditorView: View {
 
     let spec: ReminderSpec
     let isNew: Bool
-    /// Whether it offers to move the next alert. Not when it's opened from Done, where that would be about another one.
-    let offersMove: Bool
+    /// Where it starts from: for a repeating reminder, the repeat it's on, so everything here applies from there.
+    let editStart: ReminderActions.EditStart?
 
     @State private var draft: ReminderDraft
     @State private var showsMoreOptions: Bool
@@ -20,21 +20,23 @@ struct ReminderEditorView: View {
     private let openingPreAlarms: [Int]
     @State private var confirmsDelete = false
     @FocusState private var isTitleFocused: Bool
-    /// Where the next alert is now, read when the editor opens, and where the Move buttons have put it since.
-    @State private var moveRange: ReminderActions.MoveRange?
-    @State private var pickedNext: Date?
-    @State private var openedAt = Date.now
 
-
-    init(spec: ReminderSpec, isNew: Bool, offersMove: Bool = true) {
+    init(spec: ReminderSpec, isNew: Bool, editStart: ReminderActions.EditStart? = nil) {
         self.spec = spec
         self.isNew = isNew
-        self.offersMove = offersMove
-        var draft = ReminderDraft(spec: spec, calendar: Calendar.reminders())
+        self.editStart = editStart
+        var draft = ReminderDraft(spec: spec, calendar: Calendar.reminders(), shownFrom: editStart?.trigger)
         if isNew { draft.hasTime = true }
         _draft = State(initialValue: draft)
         openingPreAlarms = draft.preAlarmMinutes
         _showsMoreOptions = State(initialValue: Self.hasMoreOptions(draft))
+    }
+
+    /// A saved reminder that repeats. Its editor is about the reminder itself, every repeat; one repeat is moved or
+    /// marked done on its card.
+    private var isRepeating: Bool {
+        guard !isNew, case .time(let trigger) = spec.trigger else { return false }
+        return trigger.recurrence != nil
     }
 
     private static func hasMoreOptions(_ draft: ReminderDraft) -> Bool {
@@ -44,7 +46,7 @@ struct ReminderEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if canDelay { delaySection }
+                if showsEveryRepeatNote { everyRepeatSection }
                 titleSection
                 whenSection
                 alertSection
@@ -55,7 +57,7 @@ struct ReminderEditorView: View {
             .onChange(of: draft.when) { old, new in
                 draft.moveStart(from: LocalDateTime(old, calendar: store.calendar), to: LocalDateTime(new, calendar: store.calendar))
             }
-            .navigationTitle(isNew ? "New Reminder" : "Edit Reminder")
+            .navigationTitle(isNew ? "New Reminder" : isRepeating ? "Repeating Reminder" : "Edit Reminder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -68,32 +70,40 @@ struct ReminderEditorView: View {
             }
             .onAppear {
                 if isNew && draft.title.isEmpty { isTitleFocused = true }
-                if canDelay, moveRange == nil {
-                    // Nothing is picked until the buttons or the picker are touched, so Save leaves the time alone.
-                    moveRange = coordinator.moveRange(spec.id)
-                }
             }
         }
     }
 
-    /// Only for a saved reminder with a time still to deal with.
-    private var canDelay: Bool {
-        guard !isNew, offersMove, !spec.isCompleted, case .time = spec.trigger else { return false }
-        return true
+    /// While it's still a repeating reminder with a time, opened at the repeat it's on.
+    private var showsEveryRepeatNote: Bool {
+        editStart?.occurrence != nil && draft.timing == .time && draft.recurrence != nil
     }
 
-    /// Moves just its next alert, leaving its set time and repeat alone. The buttons step the time here, and Save
-    /// applies it.
-    @ViewBuilder private var delaySection: some View {
-        if let range = moveRange {
+    /// Says up front that this is the reminder itself, not one repeat of it.
+    @ViewBuilder private var everyRepeatSection: some View {
+        if let occurrence = editStart?.occurrence {
+            let from = Self.name(occurrence.date(in: store.calendar), calendar: store.calendar)
             Section {
-                NextAlertPicker(title: "Next Alert", range: range, picked: $pickedNext, earliest: openedAt)
-            } header: {
-                Text("Move")
-            } footer: {
-                Text("Moves only the next alert. Its set time and repeat stay as they are.")
+                Label {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Changes here apply to every repeat from \(from). Done ones stay in Done.")
+                        if let movedTo = editStart?.movedTo {
+                            Text("This time alone goes off at \(Self.name(movedTo, calendar: store.calendar)). A new time here replaces that.")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "repeat")
+                        .foregroundStyle(Theme.Palette.accent)
+                }
+                .font(.subheadline)
             }
         }
+    }
+
+    /// "Today, 09:00", as the time and date chips write it.
+    private static func name(_ date: Date, calendar: Calendar) -> String {
+        "\(RelativeDatePicker.dayName(date, calendar: calendar)), \(RelativeDatePicker.timeName(date, calendar: calendar))"
     }
 
     private var titleSection: some View {
@@ -123,6 +133,15 @@ struct ReminderEditorView: View {
             case .time:
                 // Its rows: the chips, and the wheels or calendar under them while one is open.
                 RelativeDatePicker(title: "When", selection: $draft.when, calendar: store.calendar)
+                if draft.recurrence == nil {
+                    // A one-off has just the one time, so the quick steps move it here. A repeating reminder moves
+                    // one repeat on its card instead.
+                    ShiftButtons { shift in
+                        Self.canShift(draft.when, by: shift, calendar: store.calendar)
+                    } onShift: { shift in
+                        draft.when = ReminderActions.applying(shift, to: draft.when, calendar: store.calendar)
+                    }
+                }
                 NavigationLink {
                     RepeatEditorView(rule: $draft.recurrence, start: start)
                 } label: {
@@ -221,7 +240,19 @@ struct ReminderEditorView: View {
                     store.delete(id: spec.id)
                     dismiss()
                 }
+            } message: {
+                if isRepeating {
+                    Text("Every repeat goes, including the ones in Done.")
+                }
             }
+        }
+    }
+
+    /// Later is always allowed. Earlier only while it stays ahead of now, so the buttons never put it in the past.
+    private static func canShift(_ date: Date, by shift: ReminderActions.Shift, calendar: Calendar) -> Bool {
+        switch shift {
+        case .hourLater, .dayLater: true
+        case .hourEarlier, .dayEarlier: ReminderActions.applying(shift, to: date, calendar: calendar) > .now
         }
     }
 
@@ -239,14 +270,7 @@ struct ReminderEditorView: View {
         } else if let current = store.reminder(id: spec.id) {
             // It may have been marked done, or had items ticked, from an alert while this was open. Saving the
             // copy the editor started with would undo that.
-            let saved = draft.applied(to: current, openedAs: spec, calendar: store.calendar)
-            store.save(saved)
-            // A new set time or repeat starts the reminder afresh, so a move picked for the old one no longer fits. The
-            // pick is compared with where it was when the editor opened, so a due one left open isn't moved by the clock.
-            if saved.trigger == current.trigger, let target = NextAlertPicker.change(pickedNext, from: moveRange) {
-                let id = spec.id
-                Task { await coordinator.move(id, to: target) }
-            }
+            store.save(draft.applied(to: current, openedAs: spec, calendar: store.calendar))
         }
         // Otherwise it was deleted meanwhile, and saving would bring it back.
         dismiss()

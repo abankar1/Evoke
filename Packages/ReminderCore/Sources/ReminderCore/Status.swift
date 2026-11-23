@@ -110,7 +110,8 @@ public struct ReminderChange: Hashable, Sendable {
 public enum ReminderActions {
     /// Completes a one-off reminder. For a repeating one, completes `occurrence` (by default the current one) and
     /// any older snoozes or moves still waiting, and the whole reminder if that was the last occurrence. Older ones
-    /// that already went off are cleared rather than completed, so they don't show in Done.
+    /// that already went off are cleared rather than completed, so they don't show in Done. Finishing the current
+    /// repeat, or one after it, unticks the checklist, so the next repeat starts afresh.
     public static func markDone(
         _ reminder: ReminderSpec, states: [OccurrenceState], occurrence: LocalDateTime? = nil, now: Date,
         calendar: Calendar
@@ -122,8 +123,9 @@ public enum ReminderActions {
         }
 
         let mine = states.filter { $0.reminderID == reminder.id }
+        let currentRepeat = ReminderTimeline.status(of: reminder, states: mine, now: now, calendar: calendar).occurrence?.local
         guard case .time(let trigger) = reminder.trigger, let rule = trigger.recurrence,
-              let target = occurrence ?? ReminderTimeline.status(of: reminder, states: mine, now: now, calendar: calendar).occurrence?.local
+              let target = occurrence ?? currentRepeat
         else {
             complete()
             return ReminderChange(reminder: updated)
@@ -150,7 +152,11 @@ public enum ReminderActions {
         let pinned = trigger.resolvedCalendar(calendar)
         let after = target.date(in: pinned).addingTimeInterval(1)
         if RecurrenceEngine.next(start: trigger.start, rule: rule, calendar: pinned, onOrAfter: after) == nil {
+            // The last one: its ticks are kept, as a record of what was done.
             complete()
+        } else if target >= currentRepeat ?? target {
+            // An older repeat finished late leaves alone the ticks made for the current one.
+            updated.notes = NotesChecklist.unticked(updated.notes)
         }
         return ReminderChange(reminder: updated, states: changed)
     }
@@ -238,6 +244,57 @@ public enum ReminderActions {
             from: original.addingTimeInterval(1), through: .distantFuture, limit: 2
         ).first { $0.date > original }?.date
         return MoveRange(current: current, before: following)
+    }
+
+    /// What the editor shows for a reminder's time. A repeating reminder is shown from the repeat it's on, the one
+    /// that's due or else the next, rather than from the day it was first set, so a new time or repeat saved there
+    /// starts from that repeat. A one-off is shown where it goes off now, if it was moved or snoozed.
+    public struct EditStart: Hashable, Sendable {
+        /// The trigger as the editor shows it. For a repeating reminder it starts at the repeat it's on, and an end
+        /// after a number of times counts only the ones still to come.
+        public var trigger: TimeTrigger
+        /// For a repeating reminder: the set time of the repeat it's on.
+        public var occurrence: LocalDateTime?
+        /// For a repeating reminder: when that repeat goes off instead, if it alone was moved or snoozed.
+        public var movedTo: Date?
+
+        public init(trigger: TimeTrigger, occurrence: LocalDateTime? = nil, movedTo: Date? = nil) {
+            self.trigger = trigger
+            self.occurrence = occurrence
+            self.movedTo = movedTo
+        }
+    }
+
+    /// Nil when the editor shows the reminder as it's stored: one without a time, one that's finished, or a one-off
+    /// at its own time.
+    public static func editStart(
+        _ reminder: ReminderSpec, states: [OccurrenceState], now: Date, calendar: Calendar
+    ) -> EditStart? {
+        guard case .time(let trigger) = reminder.trigger, !reminder.isCompleted else { return nil }
+        let mine = states.filter { $0.reminderID == reminder.id }
+        let status = ReminderTimeline.status(of: reminder, states: mine, now: now, calendar: calendar)
+        let pinned = trigger.resolvedCalendar(calendar)
+        guard let rule = trigger.recurrence else {
+            // One that has gone off keeps its own time; one still to come shows where it goes off.
+            guard status.section != .due, let next = status.nextDate else { return nil }
+            var shown = trigger
+            shown.start = LocalDateTime(next, calendar: pinned)
+            return shown == trigger ? nil : EditStart(trigger: shown)
+        }
+        guard let local = status.occurrence?.local else { return nil }
+        let date = local.date(in: pinned)
+        // Looked up again for its place in the series, which a moved or snoozed one doesn't carry.
+        guard let current = RecurrenceEngine.occurrences(
+            start: trigger.start, rule: rule, calendar: pinned, from: date, through: date, limit: 2
+        ).first(where: { $0.local == local }) else { return nil }
+        var shown = trigger
+        shown.start = current.local
+        if case .afterOccurrences(let count) = rule.end {
+            shown.recurrence?.end = .afterOccurrences(max(1, count - current.index))
+        }
+        let state = mine.first { $0.occurrence == local && $0.doneAt == nil }
+        let later = [state?.snoozedUntil, state?.movedTo].compactMap { $0 }.filter { $0 > now }
+        return EditStart(trigger: shown, occurrence: local, movedTo: later.first)
     }
 
     /// Moves a reminder by `shift`, or nil if it can't go that way. See `moved(_:states:to:now:calendar:)`.

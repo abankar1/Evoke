@@ -83,12 +83,12 @@ final class ReminderStore {
 
     // MARK: Reminders
 
-    /// Adds `spec`, or replaces the reminder with its id. A new schedule starts from a clean slate, since the
-    /// recorded occurrences belonged to the old one.
+    /// Adds `spec`, or replaces the reminder with its id. A new time or repeat keeps what's done in Done, but drops
+    /// snoozes and moves, which were for the old times.
     func save(_ spec: ReminderSpec) {
         if let existing = item(id: spec.id) {
-            if Self.schedule(of: existing.spec.trigger) != Self.schedule(of: spec.trigger) {
-                deleteRecords(for: spec.id)
+            if existing.spec.trigger.schedule != spec.trigger.schedule {
+                deleteRecords(for: spec.id, keepingDone: true)
             }
             existing.spec = spec
         } else {
@@ -97,14 +97,10 @@ final class ReminderStore {
         commit()
     }
 
-    /// The parts of a trigger that decide when each occurrence is. Pre-alarms, nags and DayMinder only add alerts
-    /// around those times, so changing them leaves what's done, snoozed or moved where it was.
-    private static func schedule(of trigger: ReminderTrigger) -> ReminderTrigger {
-        guard case .time(var time) = trigger else { return trigger }
-        time.preAlarmMinutes = []
-        time.nag = nil
-        time.dayMinder = nil
-        return .time(time)
+    /// Where the editor starts from for this reminder: for a repeating one, the repeat it's on.
+    func editStart(id: UUID, now: Date = .now) -> ReminderActions.EditStart? {
+        guard let reminder = reminder(id: id) else { return nil }
+        return ReminderActions.editStart(reminder, states: occurrenceStates(), now: now, calendar: calendar)
     }
 
     func delete(id: UUID) {
@@ -283,8 +279,8 @@ final class ReminderStore {
         FetchDescriptor<OccurrenceRecord>(predicate: #Predicate { $0.reminderID == reminderID })
     }
 
-    private func deleteRecords(for reminderID: UUID) {
-        for record in (try? context.fetch(records(for: reminderID))) ?? [] {
+    private func deleteRecords(for reminderID: UUID, keepingDone: Bool = false) {
+        for record in (try? context.fetch(records(for: reminderID))) ?? [] where !keepingDone || record.state.doneAt == nil {
             context.delete(record)
         }
     }

@@ -94,14 +94,35 @@ struct ReminderStoreTests {
         #expect(try #require(store.occurrenceStates().first).snoozeCount == 2)
     }
 
-    @Test func changingTheScheduleForgetsOccurrences() {
+    @Test func aNewScheduleKeepsWhatsDoneButDropsMoves() throws {
         let spec = dailyReminder(startingDaysAgo: 3)
         store.save(spec)
         store.markDone(id: spec.id)
-        var moved = store.reminder(id: spec.id)!
-        moved.trigger = dailyReminder(startingDaysAgo: 2).trigger
-        store.save(moved)
-        #expect(store.occurrenceStates().isEmpty)
+        #expect(store.shift(id: spec.id, by: .hourLater))
+        #expect(store.occurrenceStates().count == 2)
+        var edited = try #require(store.reminder(id: spec.id))
+        edited.trigger = dailyReminder(startingDaysAgo: 2).trigger
+        store.save(edited)
+        let kept = store.occurrenceStates()
+        #expect(kept.count == 1)
+        #expect(kept.first?.doneAt != nil)
+    }
+
+    @Test func aNewTimeFromTheEditorKeepsTodaysDoneAndDoesntBringItBack() throws {
+        let spec = dailyReminder(startingDaysAgo: 3)
+        store.save(spec)
+        store.markDone(id: spec.id)
+        // The editor opens on tomorrow's repeat, and every repeat from there goes an hour later.
+        let start = try #require(store.editStart(id: spec.id))
+        var draft = ReminderDraft(spec: spec, calendar: calendar, shownFrom: start.trigger)
+        #expect(draft.when == start.trigger.start.date(in: calendar))
+        draft.when = draft.when.addingTimeInterval(3_600)
+        let current = try #require(store.reminder(id: spec.id))
+        store.save(draft.applied(to: current, openedAs: spec, calendar: calendar))
+        let saved = try #require(store.reminder(id: spec.id))
+        #expect(store.occurrenceStates().filter { $0.doneAt != nil }.count == 1)
+        #expect(store.status(of: saved).section != .due)
+        #expect(store.status(of: saved).nextDate == start.trigger.start.date(in: calendar).addingTimeInterval(3_600))
     }
 
     @Test func changingOnlyTheExtraAlertsKeepsOccurrences() throws {

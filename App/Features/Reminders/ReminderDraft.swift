@@ -28,8 +28,13 @@ struct ReminderDraft {
     var newChecklistItem = ""
 
     private let timeZoneID: String?
+    /// The trigger as the editor first showed it. Saving compares against this, so a schedule left alone keeps the
+    /// reminder's own, even when it was shown from a later repeat.
+    private let shownTrigger: ReminderTrigger
 
-    init(spec: ReminderSpec, calendar: Calendar, now: Date = .now) {
+    /// `shownFrom`, when given, is how the editor shows a time trigger: for a repeating reminder, starting at the
+    /// repeat it's on rather than the day it was first set.
+    init(spec: ReminderSpec, calendar: Calendar, shownFrom: TimeTrigger? = nil, now: Date = .now) {
         title = spec.title
         notes = spec.notes
         categoryID = spec.categoryID
@@ -37,11 +42,14 @@ struct ReminderDraft {
         soundID = spec.soundID
         snoozeMinutes = spec.snoozeMinutes
         timing = .none
+        var shown = spec.trigger
+        if let shownFrom, case .time = spec.trigger { shown = .time(shownFrom) }
+        shownTrigger = shown
         if case .location(let location) = spec.trigger {
             timing = .place
             place = location
         }
-        if case .time(let trigger) = spec.trigger {
+        if case .time(let trigger) = shown {
             timing = .time
             when = trigger.start.date(in: trigger.resolvedCalendar(calendar))
             recurrence = trigger.recurrence
@@ -98,6 +106,10 @@ struct ReminderDraft {
     /// The draft's changes laid over `current`, the reminder as it's stored now, for an editor that opened on
     /// `original`. Whatever the editor left alone keeps what happened to it meanwhile, such as being marked done
     /// or having checklist items ticked from an alert.
+    ///
+    /// A new time or repeat replaces the stored schedule with the one shown, which for a repeating reminder starts
+    /// at the repeat it's on, so the ones already done stay done. New pre-alarms, nags or DayMinder alone keep the
+    /// stored start, and with it what's snoozed or moved.
     func applied(to current: ReminderSpec, openedAs original: ReminderSpec, calendar: Calendar) -> ReminderSpec {
         let edited = applied(to: original, calendar: calendar)
         var merged = current
@@ -107,7 +119,16 @@ struct ReminderDraft {
         if edited.alertStyle != original.alertStyle { merged.alertStyle = edited.alertStyle }
         if edited.soundID != original.soundID { merged.soundID = edited.soundID }
         if edited.snoozeMinutes != original.snoozeMinutes { merged.snoozeMinutes = edited.snoozeMinutes }
-        if edited.trigger != original.trigger { merged.trigger = edited.trigger }
+        guard edited.trigger != shownTrigger else { return merged }
+        if edited.trigger.schedule == shownTrigger.schedule,
+           case .time(var stored) = current.trigger, case .time(let new) = edited.trigger {
+            stored.preAlarmMinutes = new.preAlarmMinutes
+            stored.nag = new.nag
+            stored.dayMinder = new.dayMinder
+            merged.trigger = .time(stored)
+        } else {
+            merged.trigger = edited.trigger
+        }
         return merged
     }
 

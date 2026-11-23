@@ -114,6 +114,16 @@ public enum ReminderTrigger: Hashable, Codable, Sendable {
     case none
     case time(TimeTrigger)
     case location(LocationTrigger)
+
+    /// The parts that decide when each occurrence is. Pre-alarms, nags and DayMinder only add alerts around those
+    /// times, so a change to them alone leaves what's done, snoozed or moved where it was.
+    public var schedule: ReminderTrigger {
+        guard case .time(var time) = self else { return self }
+        time.preAlarmMinutes = []
+        time.nag = nil
+        time.dayMinder = nil
+        return .time(time)
+    }
 }
 
 public struct ReminderSpec: Hashable, Codable, Sendable, Identifiable {

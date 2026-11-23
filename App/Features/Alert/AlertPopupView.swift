@@ -29,12 +29,13 @@ struct AlertPopupView: View {
                     header(reminder)
                     notes(reminder)
                     // Where it was when the pop-up opened, so the chips hold still while it's open.
-                    if case .time = reminder.trigger, let range = opening ?? coordinator.moveRange(reminder.id) {
-                        picker(range)
+                    if case .time(let trigger) = reminder.trigger, let range = opening ?? coordinator.moveRange(reminder.id) {
+                        picker(range, repeats: trigger.recurrence != nil)
                     }
                     doneButton(reminder)
                     if let onEdit {
-                        Button("Edit Reminder", systemImage: "pencil", action: onEdit)
+                        // A repeating reminder's editor is about every repeat, not just this one.
+                        Button(Self.repeats(reminder) ? "Edit Repeating Reminder" : "Edit Reminder", systemImage: "pencil", action: onEdit)
                     }
                 } else {
                     // Deleted between the alert firing and now.
@@ -104,10 +105,22 @@ struct AlertPopupView: View {
         }
     }
 
-    private func picker(_ range: ReminderActions.MoveRange) -> some View {
+    private func picker(_ range: ReminderActions.MoveRange, repeats: Bool) -> some View {
         VStack(spacing: 12) {
             NextAlertPicker(title: "Remind at", range: range, picked: $picked, earliest: openedAt)
+            if repeats {
+                // This card is about one time. The reminder itself, every repeat, is changed in its editor.
+                Text("Moves only this time.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+    }
+
+    static func repeats(_ reminder: ReminderSpec) -> Bool {
+        guard case .time(let trigger) = reminder.trigger else { return false }
+        return trigger.recurrence != nil
     }
 
     /// Done marks it done. Once the time's been changed the button reads Save instead, and moves it there.
