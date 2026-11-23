@@ -40,7 +40,11 @@ context.move(to: CGPoint(x: tip.x - 52, y: tip.y - 14))
 context.addLine(to: CGPoint(x: tip.x + 52, y: tip.y + 14))
 context.strokePath()
 
-// The bell.
+// The bell, at 82% about its own centre so it sits clear of the ring.
+context.saveGState()
+context.translateBy(x: 512, y: 506)
+context.scaleBy(x: 0.82, y: 0.82)
+context.translateBy(x: -512, y: -506)
 context.setFillColor(white)
 let bell = CGMutablePath()
 bell.move(to: CGPoint(x: 512, y: 232))
@@ -60,6 +64,7 @@ context.fillEllipse(in: CGRect(x: 476, y: 196, width: 72, height: 72))
 context.addArc(center: CGPoint(x: 512, y: 746), radius: 70, startAngle: 0, endAngle: .pi, clockwise: false)
 context.closePath()
 context.fillPath()
+context.restoreGState()
 
 let image = context.makeImage()!
 let output = URL(fileURLWithPath: CommandLine.arguments[1])
