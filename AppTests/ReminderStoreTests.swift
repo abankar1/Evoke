@@ -3,7 +3,7 @@ import Foundation
 import ReminderCore
 import SwiftData
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 @MainActor
 struct ReminderStoreTests {
@@ -226,7 +226,7 @@ struct SharedFileTests {
     private let original = ReminderSpec(
         title: "Tea", notes: "- [ ] Milk", categoryID: UUID(), trigger: .time(TimeTrigger(start: LocalDateTime(year: 2030, month: 1, day: 2, hour: 9), recurrence: .daily)))
 
-    /// A reminder file as earlier versions of Nudge sent them.
+    /// A reminder file, as the old Share button wrote them.
     static func file(_ spec: ReminderSpec) throws -> Data {
         try BackupCodec.encode(BackupEnvelope(kind: .share, exportedAt: .now, reminders: [spec]))
     }
@@ -273,11 +273,11 @@ struct SoundCatalogTests {
         }
     }
 
-    @Test func namesFallBackToNudgesDefault() {
-        #expect(SoundCatalog.shared.name(id: SoundID.appDefault) == "Nudge Default")
+    @Test func namesFallBackToEvokesDefault() {
+        #expect(SoundCatalog.shared.name(id: SoundID.appDefault) == "Evoke Default")
         #expect(SoundCatalog.shared.name(id: SoundID.system) == "iOS Default")
         #expect(SoundCatalog.shared.name(id: "bell-classic") == "Classic Bell")
-        #expect(SoundCatalog.shared.name(id: "no-such-sound") == "Nudge Default")
+        #expect(SoundCatalog.shared.name(id: "no-such-sound") == "Evoke Default")
     }
 
     @Test func theDefaultIsOneOfOurOwnSounds() {

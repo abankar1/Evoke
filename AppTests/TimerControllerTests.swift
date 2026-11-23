@@ -2,7 +2,7 @@ import Foundation
 import ReminderCore
 import SwiftData
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 /// Stands in for ActivityKit, so nothing lands on a Lock Screen.
 @MainActor

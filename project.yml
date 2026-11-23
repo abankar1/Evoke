@@ -1,5 +1,5 @@
 # Run `xcodegen generate` after changing this file or adding source files.
-name: Nudge
+name: Evoke
 
 options:
   bundleIdPrefix: com.akshaybankar
@@ -25,7 +25,7 @@ packages:
     path: Packages/ReminderCore
 
 targets:
-  Nudge:
+  Evoke:
     type: application
     platform: iOS
     # Folders here become groups, so the sounds land flat at the bundle root, where
@@ -42,18 +42,18 @@ targets:
       - target: NotificationContent
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Evoke
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     entitlements:
-      path: App/Nudge.entitlements
+      path: App/Evoke.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.akshaybankar.Nudge
+          - group.com.akshaybankar.Evoke
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Nudge
+        CFBundleDisplayName: Evoke
         # From the build settings above, so bumping them changes the version everywhere. The extensions use the same
         # two, since an extension has to carry the same version as its app.
         CFBundleShortVersionString: $(MARKETING_VERSION)
@@ -80,37 +80,37 @@ targets:
         UIBackgroundModes:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
-          - com.akshaybankar.Nudge.replan
+          - com.akshaybankar.Evoke.replan
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleURLTypes:
-          - CFBundleURLName: com.akshaybankar.Nudge
+          - CFBundleURLName: com.akshaybankar.Evoke
             CFBundleURLSchemes:
-              - nudge
+              - evoke
         CFBundleDocumentTypes:
-          - CFBundleTypeName: Nudge Backup
+          - CFBundleTypeName: Evoke Backup
             LSHandlerRank: Owner
             LSItemContentTypes:
-              - com.akshaybankar.nudge.backup
-          - CFBundleTypeName: Nudge Item
+              - com.akshaybankar.evoke.backup
+          - CFBundleTypeName: Evoke Item
             LSHandlerRank: Owner
             LSItemContentTypes:
-              - com.akshaybankar.nudge.item
+              - com.akshaybankar.evoke.item
         UTExportedTypeDeclarations:
-          - UTTypeIdentifier: com.akshaybankar.nudge.backup
-            UTTypeDescription: Nudge Backup
+          - UTTypeIdentifier: com.akshaybankar.evoke.backup
+            UTTypeDescription: Evoke Backup
             UTTypeConformsTo:
               - public.json
             UTTypeTagSpecification:
               public.filename-extension:
-                - nudgebackup
-          - UTTypeIdentifier: com.akshaybankar.nudge.item
-            UTTypeDescription: Nudge Item
+                - evokebackup
+          - UTTypeIdentifier: com.akshaybankar.evoke.item
+            UTTypeDescription: Evoke Item
             UTTypeConformsTo:
               - public.json
             UTTypeTagSpecification:
               public.filename-extension:
-                - nudge
+                - evoke
     scheme:
       gatherCoverageData: true
       testTargets:
@@ -128,16 +128,16 @@ targets:
       - package: ReminderCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.Widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Evoke.Widgets
     entitlements:
       path: Widgets/Widgets.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.akshaybankar.Nudge
+          - group.com.akshaybankar.Evoke
     info:
       path: Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Nudge Widgets
+        CFBundleDisplayName: Evoke Widgets
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -157,16 +157,16 @@ targets:
       - sdk: UserNotificationsUI.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.NotificationContent
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Evoke.NotificationContent
     entitlements:
       path: NotificationContent/NotificationContent.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.akshaybankar.Nudge
+          - group.com.akshaybankar.Evoke
     info:
       path: NotificationContent/Info.plist
       properties:
-        CFBundleDisplayName: Nudge Notifications
+        CFBundleDisplayName: Evoke Notifications
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -185,11 +185,11 @@ targets:
     sources:
       - AppTests
     dependencies:
-      - target: Nudge
+      - target: Evoke
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.AppTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Evoke.AppTests
 
   AppUITests:
     type: bundle.ui-testing
@@ -197,8 +197,8 @@ targets:
     sources:
       - AppUITests
     dependencies:
-      - target: Nudge
+      - target: Evoke
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Nudge.AppUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.akshaybankar.Evoke.AppUITests

@@ -538,7 +538,7 @@ struct AlertPlannerTests {
         #expect(result.alerts.count == 10)
         #expect(result.alerts.last?.kind == .sentinel)
         #expect(result.alerts.last?.nextFireDate == at(2026, 10, 27, 9, 9))
-        #expect(result.alerts.last?.title == "Open Nudge")
+        #expect(result.alerts.last?.title == "Open Evoke")
         #expect(result.droppedCount == 91)
         #expect(result.isTruncated)
         #expect(result.notificationRequestCount == 10)
@@ -618,7 +618,7 @@ struct AlertPlannerTests {
         let evenings = [20, 21, 22].map { reminder("Evening \($0)", start: local(2026, 10, 1, $0, 0), rule: .daily) }
         let lateEvening = at(2026, 10, 27, 22, 30)
 
-        // Months away: everything repeating stays, rather than 22:00 turning into "Open Nudge" every day.
+        // Months away: everything repeating stays, rather than 22:00 turning into "Open Evoke" every day.
         let farOff = reminder("Passport", start: local(2027, 3, 15, 15, 0))
         let kept = plan([minder] + evenings + [farOff], at: lateEvening)
         #expect(kept.alerts.count == 14)

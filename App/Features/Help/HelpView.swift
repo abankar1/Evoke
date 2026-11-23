@@ -71,11 +71,11 @@ struct HelpArticle: Identifiable {
             ("Nag Me", "Under **More Options**, Nag Me keeps alerting until you mark the reminder done or the time you set runs out. iOS only holds so many alerts at once, so a long one may ask you to open the app to line up the rest. The Nag Me screen tells you when."),
             ("DayMinders", "A DayMinder alerts at regular times through the day, such as every 45 minutes for 8 hours, on each day the reminder occurs."),
             ("Pre-alarms", "Pre-alarms give you notice before a reminder, from 5 minutes to a week ahead."),
-            ("Reminders a long way off", "iOS holds a limited number of alerts per app, so Nudge keeps the soonest ones scheduled and tops them up when it runs. If you ever see **Open Nudge**, opening the app schedules the rest."),
+            ("Reminders a long way off", "iOS holds a limited number of alerts per app, so Evoke keeps the soonest ones scheduled and tops them up when it runs. If you ever see **Open Evoke**, opening the app schedules the rest."),
         ]),
         HelpArticle(title: "Places", symbolName: "mappin.and.ellipse", sections: [
             ("Location reminders", "In a reminder, choose **Place**, search for somewhere, and say whether to alert on arriving, leaving or both. Set how close counts with the distance slider."),
-            ("Good to know", "Places arrive as notifications, and iOS watches about 20 at a time, so only the first 20 are active. Nudge needs location access for this."),
+            ("Good to know", "Places arrive as notifications, and iOS watches about 20 at a time, so only the first 20 are active. Evoke needs location access for this."),
         ]),
         HelpArticle(title: "Timers", symbolName: "timer", sections: [
             ("Tap, spin and go", "Spin the wheels and tap **Start**, or tap one of the buttons below them. These quick timers go away when they stop. Tap the pencil after them to change those buttons, delete them or add your own, up to 7."),
@@ -89,11 +89,11 @@ struct HelpArticle: Identifiable {
             ("Up Next widget", "Add the Up Next widget to your Home Screen or Lock Screen to see what's coming."),
         ]),
         HelpArticle(title: "Siri and Shortcuts", symbolName: "waveform", sections: [
-            ("Asking Siri", "Try *Add a reminder in Nudge*, *Start a timer in Nudge*, or *Snooze a reminder in Nudge*."),
+            ("Asking Siri", "Try *Add a reminder in Evoke*, *Start a timer in Evoke*, or *Snooze a reminder in Evoke*."),
             ("Shortcuts", "The same actions are in the Shortcuts app, ready to use in your own automations."),
         ]),
         HelpArticle(title: "Backups and Sharing", symbolName: "externaldrive", sections: [
-            ("Backups", "Nudge backs up once a day and keeps the last 7. In **Settings > Backups** you can back up now, send a backup by Mail or AirDrop, or save one to Files."),
+            ("Backups", "Evoke backs up once a day and keeps the last 7. In **Settings > Backups** you can back up now, send a backup by Mail or AirDrop, or save one to Files."),
             ("Restoring", "Restoring replaces everything with what's in the backup. Your current data is backed up first, so you can go back."),
             ("From Apple's Reminders", "**Settings > Import from Reminders** copies reminders across, including their dates and repeats. Your reminders in Apple's app aren't changed."),
         ]),

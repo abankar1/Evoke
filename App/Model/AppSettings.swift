@@ -99,7 +99,7 @@ final class AppSettings {
             .flatMap { try? JSONDecoder().decode([QuickTimerPreset].self, from: $0) } ?? QuickTimerPreset.defaults
     }
 
-    /// Everything in Settings back as it was when Nudge was installed, along with the Reminders filter and the quick
+    /// Everything in Settings back as it was when Evoke was installed, along with the Reminders filter and the quick
     /// timers. Reminders, timers and backups aren't settings, so they stay, as does what the scheduler keeps track of.
     func resetToDefaults() {
         for key in ["defaultSoundID", "defaultAlertStyle", "defaultSnoozeMinutes", "morningHour", "eveningHour",

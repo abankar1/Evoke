@@ -14,7 +14,7 @@ final class AlertCoordinator {
         case unknown, allowed, denied
     }
 
-    static let refreshTaskIdentifier = "com.akshaybankar.Nudge.replan"
+    static let refreshTaskIdentifier = "com.akshaybankar.Evoke.replan"
 
     private(set) var notificationAccess = NotificationAccess.unknown
     private(set) var alarmAccess = AlarmAccess.notDetermined
@@ -35,7 +35,7 @@ final class AlertCoordinator {
             }
         }
     }
-    /// Where the pop-up shows. An iPad can have several Nudge windows, and the pop-up should be in just one of them.
+    /// Where the pop-up shows. An iPad can have several Evoke windows, and the pop-up should be in just one of them.
     /// Nil only before any window has come to the front, and then the first one that does takes it.
     private(set) var popupWindow: UUID?
     /// Every open window, the one that came to the front most recently first.

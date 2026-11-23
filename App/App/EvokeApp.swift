@@ -3,7 +3,7 @@ import SwiftUI
 import TipKit
 
 @main
-struct NudgeApp: App {
+struct EvokeApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     private let services: AppServices

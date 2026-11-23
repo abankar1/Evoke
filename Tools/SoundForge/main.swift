@@ -587,8 +587,8 @@ extension Track {
     ) -> Double {
         for (i, note) in notes.enumerated() where !note.isNaN {
             let accent = i % 4 == 0 ? 1.0 : 0.82
-            let nudge = i == 0 ? 0 : rng.range(-0.004, 0.004)
-            instrument(self, root + note, start + Double(i) * step + nudge,
+            let jitter = i == 0 ? 0 : rng.range(-0.004, 0.004)
+            instrument(self, root + note, start + Double(i) * step + jitter,
                        gain * accent * rng.range(0.93, 1))
         }
         return start + Double(notes.count) * step

@@ -5,7 +5,7 @@ These are the things a Simulator can't prove. Alarms have never run at all yet, 
 ## Before you start
 
 1. Delete any earlier build of this app from the iPhone. With a free Apple ID, the old copy can use up the slots the new one needs.
-2. Connect the iPhone, open `Nudge.xcodeproj`, choose your iPhone at the top of the Xcode window, and press Run.
+2. Connect the iPhone, open `Evoke.xcodeproj`, choose your iPhone at the top of the Xcode window, and press Run.
 3. If iOS won't open the app, go to Settings > General > VPN & Device Management and trust your Apple ID.
 4. Turn the ringer up. Alarms are meant to be loud.
 
@@ -16,9 +16,9 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Try this | What should happen |
 |---|---|
 | Tap **Add a Test Alarm** and allow alarms. Turn on Silent mode and lock the phone. | It rings at the next full minute, with sound, on the Lock Screen. |
-| When it rings, check the button says **Snooze 10 min**, then tap it. | The ring stops and nothing stays on the Lock Screen. Nudge shows the reminder as snoozed, and it rings again 10 minutes later. |
+| When it rings, check the button says **Snooze 10 min**, then tap it. | The ring stops and nothing stays on the Lock Screen. Evoke shows the reminder as snoozed, and it rings again 10 minutes later. |
 | When it rings, tap **Stop**. | The reminder moves to Done. |
-| Add a test alarm and keep Nudge open. | When it rings, Nudge's pop-up opens as well as iOS's alarm. Saving a new time with **Done** in the pop-up silences the alarm, and **Stop** on iOS's alarm closes the pop-up. |
+| Add a test alarm and keep Evoke open. | When it rings, Evoke's pop-up opens as well as iOS's alarm. Saving a new time with **Done** in the pop-up silences the alarm, and **Stop** on iOS's alarm closes the pop-up. |
 | Add a reminder with **Alarm** and **Nag Me** on. When it rings, tap **Stop**. | That ring ends, and the next nag still comes. |
 | When a nag rings, tap **Done**. | The ring ends, no more nags come, and the reminder moves to Done. |
 | Set an **Alarm** reminder to nag every 1 min for 2 hr. | The Nag Me screen says alarms can't nag more often than every 2 min, and that they stop after about 30 min unless you open the app. |
@@ -50,8 +50,8 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Tap **Add a Reminder That Nags**, lock the phone and let it nag three times. Touch and hold one on the Lock Screen. | The checklist appears above Done and the three snooze times. |
 | Tick an item. | It ticks there, and the tick is in the app afterwards. |
 | Tap **Done**. | Every notification from that reminder goes, and no more nags come. |
-| Set a reminder to nag every 1 min for 2 hr and leave the app closed. | After about 56 min a notification asks you to open Nudge. Opening it lines up the next nags. |
-| Add a reminder without choosing a sound and let it go off with the ringer on. | You hear Nudge's Classic Bell for about 4 seconds, not the iOS sound. |
+| Set a reminder to nag every 1 min for 2 hr and leave the app closed. | After about 56 min a notification asks you to open Evoke. Opening it lines up the next nags. |
+| Add a reminder without choosing a sound and let it go off with the ringer on. | You hear Evoke's Classic Bell for about 4 seconds, not the iOS sound. |
 | Add a reminder for more than a week away, close the app and leave it for a day. | Nothing goes wrong. iOS should let the app top up its schedule in the background. |
 
 ## 3b. Moving a reminder
@@ -92,8 +92,8 @@ The test buttons below are under Settings > Schedule, which only exists when you
 
 | Try this | What should happen |
 |---|---|
-| Say "Add a reminder in Nudge", and "Start a timer in Nudge". | Siri asks what it needs and does it. |
-| Open the Shortcuts app and search for Nudge. | Four actions are there. |
+| Say "Add a reminder in Evoke", and "Start a timer in Evoke". | Siri asks what it needs and does it. |
+| Open the Shortcuts app and search for Evoke. | Four actions are there. |
 | Settings > Import from Reminders. | Your reminders are listed, and the ones you import keep their dates and repeats. Apple's app is unchanged. |
 | Touch and hold a reminder, and open one in the editor. | There's no Share anywhere: not in the menu, and not in the editor's toolbar. |
 | Settings > Backups > Back Up Now, delete a reminder, then restore. | The reminder comes back. |

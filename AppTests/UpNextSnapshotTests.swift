@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 struct UpNextSnapshotTests {
     let nine = Date(timeIntervalSince1970: 1_800_000_000)

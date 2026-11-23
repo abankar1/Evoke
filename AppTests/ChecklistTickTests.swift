@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 struct ChecklistTickTests {
     let id = UUID()

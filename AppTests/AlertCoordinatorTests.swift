@@ -5,7 +5,7 @@ import ReminderCore
 import SwiftData
 import Testing
 import UserNotifications
-@testable import Nudge
+@testable import Evoke
 
 /// Stands in for the system: holds requests the way iOS would.
 @MainActor
@@ -607,7 +607,7 @@ struct AlertCoordinatorTests {
         #expect(reference.occurrence == start(hoursFromNow: 1))
     }
 
-    @Test func aReminderPlaysNudgesOwnSoundUnlessItAsksForTheSystems() async throws {
+    @Test func aReminderPlaysEvokesOwnSoundUnlessItAsksForTheSystems() async throws {
         await started()
         var spec = reminder()
         await save(spec)
@@ -895,7 +895,7 @@ struct AlertCoordinatorTests {
             ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantPast
                 < ($1.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() ?? .distantPast
         })
-        #expect(last.content.title.contains("Nudge") || last.content.body.contains("Nudge"))
+        #expect(last.content.title.contains("Evoke") || last.content.body.contains("Evoke"))
         #expect(AlertReference(userInfo: last.content.userInfo) == nil)
     }
 

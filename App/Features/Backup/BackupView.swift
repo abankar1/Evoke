@@ -92,14 +92,14 @@ struct BackupView: View {
     }
 
     private func name(of backup: URL) -> String {
-        backup.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "Nudge Backup ", with: "")
+        backup.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "Evoke Backup ", with: "")
     }
 
     private func attempt(_ action: () throws -> some Any) {
         do {
             _ = try action()
         } catch BackupCodec.Failure.unsupportedVersion {
-            problem = "That backup was made by a newer version of Nudge."
+            problem = "That backup was made by a newer version of Evoke."
         } catch {
             problem = "The file couldn't be read or written. \(error.localizedDescription)"
         }

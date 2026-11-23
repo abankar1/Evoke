@@ -1,7 +1,7 @@
 import Foundation
 import ReminderCore
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 struct IntentTests {
     @Test func minutesAreKeptInRange() {

@@ -3,7 +3,7 @@ import EventKit
 import Foundation
 import ReminderCore
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 /// Real EventKit objects, which can be built without access to anyone's reminders.
 struct ReminderImportTests {

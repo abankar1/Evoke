@@ -1,12 +1,12 @@
 import Foundation
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 /// Runs inside the app, so `Bundle.main` is the app bundle.
 struct AboutTests {
     @Test func thePrivacyPolicyShipsWithTheApp() throws {
         let policy = try #require(PrivacyPolicy.load())
-        #expect(policy.sections.contains { $0.heading == "Permissions, and why Nudge asks" })
+        #expect(policy.sections.contains { $0.heading == "Permissions, and why Evoke asks" })
         #expect(policy.sections.contains { $0.heading == "Contact" && $0.body.contains("github.com/abankar1/Evoke/issues") })
         // Text left to fill in before release, like SUPPORT_EMAIL, TODO or [Company], would ship as it is.
         for section in policy.sections {

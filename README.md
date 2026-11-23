@@ -1,4 +1,4 @@
-# Nudge
+# Evoke
 
 A reminders and timers app for iPhone and iPad (iOS 26.1 and later).
 
@@ -17,7 +17,7 @@ A reminders and timers app for iPhone and iPad (iOS 26.1 and later).
 | `docs/privacy-policy.md` | The privacy policy, also shown in the app under Settings. |
 | `project.yml` | The source of truth for the Xcode project. |
 
-`Nudge.xcodeproj` and the `Info.plist` and `.entitlements` files are generated from `project.yml`, so edit that file rather than the generated ones, and rerun `xcodegen generate` after changing it or adding source files.
+`Evoke.xcodeproj` and the `Info.plist` and `.entitlements` files are generated from `project.yml`, so edit that file rather than the generated ones, and rerun `xcodegen generate` after changing it or adding source files.
 
 ## Build the app
 
@@ -34,7 +34,7 @@ xcodegen generate
 ```
 
 ```bash
-open Nudge.xcodeproj
+open Evoke.xcodeproj
 ```
 
 To run on your iPhone, add your Apple ID in Xcode under Settings > Accounts and open the project in Xcode once, which loads your teams. A free Personal Team's ID isn't shown in Xcode, so read it from here:
@@ -58,7 +58,7 @@ Alarms have to be tested on a real iPhone, because the iOS 27 Simulator refuses 
 Debug builds also have a Schedule screen under Settings, which shows what the planner wants next to what iOS actually holds, and can add a sample reminder that nags every minute.
 
 ```bash
-xcodebuild test -scheme Nudge -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+xcodebuild test -scheme Evoke -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 ```
 
 ## Test the engine

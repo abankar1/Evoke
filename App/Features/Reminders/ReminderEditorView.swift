@@ -140,7 +140,7 @@ struct ReminderEditorView: View {
         } footer: {
             if draft.timing == .place {
                 if coordinator.locationAccess == .denied {
-                    Text("Location access is off for Nudge in Settings, so this can't alert you until it's on.")
+                    Text("Location access is off for Evoke in Settings, so this can't alert you until it's on.")
                 } else {
                     Text("Places arrive as notifications, and iOS watches about 20 at a time.")
                 }
@@ -171,7 +171,7 @@ struct ReminderEditorView: View {
             } else if draft.alertStyle == .notification {
                 Text("Choose Alarm to ring through Silent mode and Focus.")
             } else if coordinator.alarmAccess == .denied {
-                Text("Alarms are turned off for Nudge in Settings, so this will arrive as a notification.")
+                Text("Alarms are turned off for Evoke in Settings, so this will arrive as a notification.")
             }
         }
     }

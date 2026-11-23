@@ -1,7 +1,7 @@
 import Foundation
 import ReminderCore
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 /// Runs inside the app, so `Bundle.main` is the app bundle.
 struct SmokeTests {

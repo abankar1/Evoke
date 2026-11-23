@@ -2,7 +2,7 @@ import EventKit
 import Foundation
 import ReminderCore
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 /// Repeats this app can't say exactly come in as non-repeating, not as a different schedule.
 struct ReminderImportRepeatTests {

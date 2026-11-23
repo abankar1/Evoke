@@ -65,7 +65,7 @@ public struct PlannerInput: Sendable {
     public init(
         reminders: [ReminderSpec] = [], occurrenceStates: [OccurrenceState] = [], timers: [TimerEntry] = [],
         now: Date, calendar: Calendar, budget: PlannerBudget = PlannerBudget(),
-        alarmsAvailable: Bool = true, appName: String = "Nudge"
+        alarmsAvailable: Bool = true, appName: String = "Evoke"
     ) {
         self.reminders = reminders
         self.occurrenceStates = occurrenceStates

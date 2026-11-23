@@ -2,7 +2,7 @@ import Foundation
 import ReminderCore
 import SwiftData
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 /// The store as it stood before timers gained `isQuick`, which is what's on a phone that had an earlier build.
 enum EarlierSchema: VersionedSchema {

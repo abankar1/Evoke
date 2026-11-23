@@ -6,7 +6,7 @@ public struct BackupEnvelope: Codable, Equatable, Sendable {
         case backup, share
     }
 
-    public static let formatIdentifier = "com.akshaybankar.nudge"
+    public static let formatIdentifier = "com.akshaybankar.evoke"
     public static let currentVersion = 1
 
     public var format: String
@@ -42,8 +42,8 @@ public enum BackupCodec {
         case unsupportedVersion(Int)
     }
 
-    public static let backupExtension = "nudgebackup"
-    public static let shareExtension = "nudge"
+    public static let backupExtension = "evokebackup"
+    public static let shareExtension = "evoke"
 
     /// Dates are stored to the second.
     public static func encode(_ envelope: BackupEnvelope) throws -> Data {
@@ -74,7 +74,7 @@ public enum BackupCodec {
         let stamp = String(
             format: "%04d-%02d-%02d %02d%02d", time.year, time.month, time.day, time.hour, time.minute)
         let suffix = copy > 1 ? " \(copy)" : ""
-        return "Nudge Backup \(stamp)\(suffix).\(backupExtension)"
+        return "Evoke Backup \(stamp)\(suffix).\(backupExtension)"
     }
 
     /// Whether the backup named `name` was made after the one named `other`. The names start with the time, and

@@ -2,7 +2,7 @@ import Foundation
 import ReminderCore
 import SwiftData
 import Testing
-@testable import Nudge
+@testable import Evoke
 
 @MainActor
 private final class Clock {
@@ -184,7 +184,7 @@ struct BackupServiceTests {
 
     @Test func aSharedReminderIsntTakenForABackup() throws {
         fill()
-        let file = directory.appending(path: "shared.nudgebackup")
+        let file = directory.appending(path: "shared.evokebackup")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try SharedFileTests.file(ReminderSpec(title: "Tea")).write(to: file)
         #expect(throws: BackupCodec.Failure.notABackup) { try backups.restore(from: file) }
@@ -193,7 +193,7 @@ struct BackupServiceTests {
 
     @Test func aDamagedFileIsRefusedAndNothingChanges() throws {
         fill()
-        let bad = directory.appending(path: "bad.nudgebackup")
+        let bad = directory.appending(path: "bad.evokebackup")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data("not a backup".utf8).write(to: bad)
         #expect(throws: BackupCodec.Failure.notABackup) { try backups.restore(from: bad) }

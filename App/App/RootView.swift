@@ -63,7 +63,7 @@ struct RootView: View {
         .alert("Couldn't Open That File", isPresented: $showsUnreadableFile) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("It may be damaged, or from a newer version of Nudge.")
+            Text("It may be damaged, or from a newer version of Evoke.")
         }
     }
 

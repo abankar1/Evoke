@@ -3,13 +3,13 @@ import ReminderCore
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let sharedReminder = UTType(exportedAs: "com.akshaybankar.nudge.item")
-    static let reminderBackup = UTType(exportedAs: "com.akshaybankar.nudge.backup")
+    static let sharedReminder = UTType(exportedAs: "com.akshaybankar.evoke.item")
+    static let reminderBackup = UTType(exportedAs: "com.akshaybankar.evoke.backup")
 }
 
 extension ReminderStore {
-    /// Adds reminders from a reminder file as new ones, even if it's been opened before. Nudge no longer sends these,
-    /// but it still opens one sent before then.
+    /// Adds reminders from a reminder file as new ones, even if it's been opened before. The app no longer makes these
+    /// files, but it still opens one.
     @discardableResult
     func addShared(_ envelope: BackupEnvelope) -> [ReminderSpec] {
         envelope.reminders.map { original in

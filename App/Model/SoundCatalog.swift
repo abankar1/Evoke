@@ -47,7 +47,7 @@ struct SoundCatalog {
     }
 
     func name(id: String) -> String {
-        id == SoundID.system ? "iOS Default" : byID[id]?.name ?? "Nudge Default"
+        id == SoundID.system ? "iOS Default" : byID[id]?.name ?? "Evoke Default"
     }
 }
 

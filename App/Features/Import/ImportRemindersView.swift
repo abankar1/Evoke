@@ -24,7 +24,7 @@ struct ImportRemindersView: View {
                 ContentUnavailableView {
                     Label("Reminders Access Is Off", systemImage: "lock")
                 } description: {
-                    Text("Nudge needs access to read your reminders. It won't change them.")
+                    Text("Evoke needs access to read your reminders. It won't change them.")
                 } actions: {
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }

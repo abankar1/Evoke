@@ -65,11 +65,11 @@ struct BackupTests {
 
     @Test func aBackupCarriesItsFormatAndVersion() throws {
         let json = String(decoding: try BackupCodec.encode(sample()), as: UTF8.self)
-        #expect(json.contains(#""format" : "com.akshaybankar.nudge""#))
+        #expect(json.contains(#""format" : "com.akshaybankar.evoke""#))
         #expect(json.contains(#""version" : 1"#))
     }
 
-    @Test(arguments: ["{\"hello\":1}", "not json", "[]", "{\"format\":\"something.else\",\"version\":1}", "{\"format\":\"com.akshaybankar.nudge\"}"])
+    @Test(arguments: ["{\"hello\":1}", "not json", "[]", "{\"format\":\"something.else\",\"version\":1}", "{\"format\":\"com.akshaybankar.evoke\"}"])
     func rejectsOtherFiles(text: String) {
         #expect(throws: BackupCodec.Failure.notABackup) {
             try BackupCodec.decode(Data(text.utf8))
@@ -77,7 +77,7 @@ struct BackupTests {
     }
 
     @Test func rejectsBackupsFromANewerApp() {
-        let newer = #"{"format":"com.akshaybankar.nudge","version":99}"#
+        let newer = #"{"format":"com.akshaybankar.evoke","version":99}"#
         #expect(throws: BackupCodec.Failure.unsupportedVersion(99)) {
             try BackupCodec.decode(Data(newer.utf8))
         }
@@ -85,9 +85,9 @@ struct BackupTests {
 
     @Test func suggestsADatedFileName() {
         #expect(BackupCodec.suggestedFileName(for: at(2026, 10, 27, 9, 5), calendar: newYork)
-            == "Nudge Backup 2026-10-27 0905.nudgebackup")
+            == "Evoke Backup 2026-10-27 0905.evokebackup")
         #expect(BackupCodec.suggestedFileName(for: at(2026, 10, 27, 9, 5), calendar: newYork, copy: 2)
-            == "Nudge Backup 2026-10-27 0905 2.nudgebackup")
+            == "Evoke Backup 2026-10-27 0905 2.evokebackup")
     }
 
     @Test func laterCopiesInTheSameMinuteCountAsNewer() {

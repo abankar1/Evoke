@@ -208,7 +208,7 @@ enum IntentMinutes {
     }
 }
 
-/// Siri only learns the names in phrases like "Start Eggs in Nudge" when told the timers or reminders have changed.
+/// Siri only learns the names in phrases like "Start Eggs in Evoke" when told the timers or reminders have changed.
 /// Changes tend to come in bursts, such as a restore or a few quick edits, so it waits for a quiet moment and tells
 /// Siri once rather than after every save.
 @MainActor
@@ -217,7 +217,7 @@ final class ShortcutNamesUpdater {
     private let update: @MainActor () -> Void
     private var pending: Task<Void, Never>?
 
-    init(delay: Duration = .seconds(2), update: @escaping @MainActor () -> Void = { NudgeShortcuts.updateAppShortcutParameters() }) {
+    init(delay: Duration = .seconds(2), update: @escaping @MainActor () -> Void = { EvokeShortcuts.updateAppShortcutParameters() }) {
         self.delay = delay
         self.update = update
     }
@@ -241,7 +241,7 @@ final class ShortcutNamesUpdater {
     }
 }
 
-struct NudgeShortcuts: AppShortcutsProvider {
+struct EvokeShortcuts: AppShortcutsProvider {
     static var shortcutTileColor: ShortcutTileColor { .orange } // Matches Theme.Palette.timer; Shortcuts takes only its own colours.
 
     @AppShortcutsBuilder static var appShortcuts: [AppShortcut] {

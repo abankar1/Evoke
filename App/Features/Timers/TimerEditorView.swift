@@ -188,7 +188,7 @@ struct TimerEditorView: View {
             }
         } footer: {
             if draft.alertStyle == .alarm, coordinator.alarmAccess == .denied {
-                Text("Alarms are turned off for Nudge in Settings, so this will arrive as a notification.")
+                Text("Alarms are turned off for Evoke in Settings, so this will arrive as a notification.")
             }
         }
     }
