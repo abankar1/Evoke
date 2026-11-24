@@ -19,6 +19,12 @@ struct SettingsResetTests {
         #expect(!AppSettings(defaults: defaults).showsQuickReminder)
     }
 
+    @Test func aReminderIsStruckOffUntilAnotherAnimationIsChosen() {
+        #expect(settings.doneAnimation == .strikeOff)
+        settings.doneAnimation = .fallAway
+        #expect(AppSettings(defaults: defaults).doneAnimation == .fallAway)
+    }
+
     @Test func resetPutsEverySettingBackAndKeepsWhatIsntOne() {
         let backedUp = Date(timeIntervalSince1970: 1_800_000_000)
         settings.defaultSoundID = "something-else"
@@ -28,6 +34,7 @@ struct SettingsResetTests {
         settings.eveningHour = 21
         settings.autoBackupEnabled = false
         settings.showsQuickReminder = false
+        settings.doneAnimation = .fallAway
         settings.reminderListShow = .done
         settings.reminderCategoryFilter = UUID()
         settings.quickTimers = Array(QuickTimerPreset.defaults.prefix(1))
@@ -43,6 +50,7 @@ struct SettingsResetTests {
             #expect(current.eveningHour == 18)
             #expect(current.autoBackupEnabled)
             #expect(current.showsQuickReminder)
+            #expect(current.doneAnimation == .strikeOff)
             #expect(current.reminderListShow == .all)
             #expect(current.reminderCategoryFilter == nil)
             #expect(current.quickTimers == QuickTimerPreset.defaults)

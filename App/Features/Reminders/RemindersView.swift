@@ -38,6 +38,10 @@ struct RemindersView: View {
     @State private var editAfterCard: ReminderSpec?
     /// Rows just marked done, which fall away before the list moves them.
     @State private var falling: Set<String> = []
+    /// Rows just marked done, being ticked, struck through and taken off the list before it moves them.
+    @State private var striking: [String: StrikePhase] = [:]
+    /// Rows on their way out of the list, from the tap until they land, so they can't be finished twice.
+    @State private var finishing: Set<String> = []
     /// Rows just reopened, which start fallen and rise back into place.
     @State private var rising: Set<String> = []
     /// Finished rows just tapped to reopen, which lift away before the list moves them.
@@ -77,9 +81,9 @@ struct RemindersView: View {
                     editAfterCard = store.reminder(id: reference.reminderID)
                     quickCard = nil
                 } onMarkDone: {
-                    // The list row falls away once the pop-up has slid down out of the way.
+                    // The list row shows it's done once the pop-up has slid down out of the way.
                     let id = reference.reminderID
-                    fallThenMarkDone(id: id, key: id.uuidString, delay: .milliseconds(350))
+                    finishThenMarkDone(id: id, key: id.uuidString, delay: .milliseconds(350))
                 }
             }
             .sheet(item: $doneCard, onDismiss: openEditAfterCard) { request in
@@ -240,12 +244,16 @@ struct RemindersView: View {
         let isFalling = falling.contains(row.key) || rising.contains(row.key)
         return ReminderRowView(
             row: row, category: list.content.category(id: row.reminder.categoryID), now: now,
+            style: settings.doneAnimation, strike: striking[row.key],
             isFalling: falling.contains(row.key), isLifting: lifting.contains(row.key), onToggle: { toggle(row) }
         )
         .modifier(FallAway(isFalling: isFalling))
+        .modifier(StrikeAway(phase: striking[row.key]))
         .modifier(LiftAway(isLifting: lifting.contains(row.key)))
         .contentShape(Rectangle())
         .onTapGesture {
+            // On its way out of the list already.
+            guard !finishing.contains(row.key) else { return }
             // An open reminder gets the short pop-up, with the quick ways to move it and a way into the editor. A
             // finished one gets a card with a way to reopen it. A place reminder has no time to move, so it only gets
             // the pop-up once it's due.
@@ -361,33 +369,63 @@ struct RemindersView: View {
     /// How the rows around a finished or reopened reminder slide into their new places.
     private static let listMovement = Animation.smooth(duration: 0.45)
 
-    /// Marks it done after it falls away. `delay` leaves time for a pop-up to get out of the way first.
-    private func fallThenMarkDone(id: UUID, key: String, delay: Duration = .zero) {
-        guard !reduceMotion else {
-            Task { await coordinator.markDone(id) }
-            return
-        }
+    /// Marks it done once it has shown it's done, the way chosen in Settings. `delay` leaves time for a pop-up to get
+    /// out of the way first.
+    private func finishThenMarkDone(id: UUID, key: String, delay: Duration = .zero) {
+        // Already on its way out: a second tap would mark the next repeat done too.
+        guard !finishing.contains(key) else { return }
+        finishing.insert(key)
         Task {
-            if delay > .zero { try? await Task.sleep(for: delay) }
-            withAnimation(.easeIn(duration: FallAway.duration)) { _ = falling.insert(key) }
-            try? await Task.sleep(for: .seconds(FallAway.duration))
-            // The rows below slide up into the gap it leaves. It stays hidden while it moves, then fades in where it
-            // lands: in Done, or at its next time if it repeats.
-            list.animateNextChange(Self.listMovement)
-            await coordinator.markDone(id)
-            await list.waitUntilShown(revision: store.revision)
-            try? await Task.sleep(for: .milliseconds(250))
-            withAnimation(.easeOut(duration: 0.3)) { _ = falling.remove(key) }
+            if reduceMotion {
+                await coordinator.markDone(id)
+                await list.waitUntilShown(revision: store.revision)
+            } else {
+                if delay > .zero { try? await Task.sleep(for: delay) }
+                switch settings.doneAnimation {
+                case .strikeOff: await strikeThenMarkDone(id: id, key: key)
+                case .fallAway: await fallThenMarkDone(id: id, key: key)
+                }
+            }
+            finishing.remove(key)
         }
+    }
+
+    /// Ticks it, strikes it through and slides it off, then marks it done.
+    private func strikeThenMarkDone(id: UUID, key: String) async {
+        await StrikeOff.play { striking[key] = $0 }
+        // As with falling away, the rows below slide up into the gap it leaves. It stays hidden while it moves, then
+        // fades in where it lands, looking as it does there: struck through in Done, or open at its next time.
+        list.animateNextChange(Self.listMovement)
+        await coordinator.markDone(id)
+        await list.waitUntilShown(revision: store.revision)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { striking[key] = .landing }
+        try? await Task.sleep(for: .milliseconds(250))
+        withAnimation(.easeOut(duration: 0.3)) { striking[key] = nil }
+    }
+
+    /// Marks it done after it falls away.
+    private func fallThenMarkDone(id: UUID, key: String) async {
+        withAnimation(.easeIn(duration: FallAway.duration)) { _ = falling.insert(key) }
+        try? await Task.sleep(for: .seconds(FallAway.duration))
+        // The rows below slide up into the gap it leaves. It stays hidden while it moves, then fades in where it
+        // lands: in Done, or at its next time if it repeats.
+        list.animateNextChange(Self.listMovement)
+        await coordinator.markDone(id)
+        await list.waitUntilShown(revision: store.revision)
+        try? await Task.sleep(for: .milliseconds(250))
+        withAnimation(.easeOut(duration: 0.3)) { _ = falling.remove(key) }
     }
 
     private func toggle(_ row: ReminderList.Row) {
         if row.doneOccurrence != nil || row.status.section == .done {
             reopen(row)
         } else {
+            guard !finishing.contains(row.key) else { return }
             Haptics.done()
-            // It drops back and away first, then the list takes it to Done, or to its next time if it repeats.
-            fallThenMarkDone(id: row.id, key: row.key)
+            // It shows it's done first, then the list takes it to Done, or to its next time if it repeats.
+            finishThenMarkDone(id: row.id, key: row.key)
         }
     }
 }
@@ -396,16 +434,23 @@ private struct ReminderRowView: View {
     let row: ReminderList.Row
     let category: CategorySpec?
     let now: Date
+    var style = DoneAnimation.strikeOff
+    /// How far it has got in being struck off, when it's on its way out of the list.
+    var strike: StrikePhase?
     var isFalling = false
     var isLifting = false
     let onToggle: () -> Void
 
     var body: some View {
         let isDone = (row.status.section == .done && !isLifting) || isFalling
+        // Struck off, a finished reminder stays struck through under Done.
+        let isTicked = strike?.isTicked ?? isDone
+        let isStruck = strike?.isStruck ?? (isDone && style == .strikeOff)
+        let looksDone = style == .strikeOff ? isStruck : isDone
         let progress = NotesChecklist.progress(row.reminder.notes)
         HStack(spacing: 12) {
             Button(action: onToggle) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                DoneCircle(style: style, isTicked: isTicked)
                     .font(.title2)
                     .foregroundStyle(category?.color ?? Theme.Palette.accent)
             }
@@ -413,8 +458,11 @@ private struct ReminderRowView: View {
             .accessibilityLabel(isDone ? "Reopen" : "Done")
 
             VStack(alignment: .leading, spacing: 2) {
+                // The colour goes on the view, not the text: the line through it is drawn in the view's colour, and
+                // a colour set on the text itself would leave the line black over grey.
                 Text(row.reminder.title.isEmpty ? "Reminder" : row.reminder.title)
-                    .foregroundStyle(isDone ? .secondary : .primary)
+                    .textRenderer(StrikeThrough(progress: isStruck ? 1 : 0))
+                    .foregroundStyle(looksDone ? .secondary : .primary)
                 let subtitle = ReminderFormat.subtitle(for: row, now: now)
                 if !subtitle.isEmpty {
                     Text(subtitle)
@@ -449,21 +497,6 @@ private struct ReminderRowView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: isDone ? "Reopen" : "Done", onToggle)
-    }
-}
-
-/// A row marked done drops down and back, as if falling away behind the list, and fades out. A reopened one starts
-/// there and rises back.
-private struct FallAway: ViewModifier {
-    static let duration = 0.45
-    let isFalling: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(isFalling ? 0.85 : 1, anchor: .top)
-            .rotation3DEffect(.degrees(isFalling ? 35 : 0), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6)
-            .offset(y: isFalling ? 24 : 0)
-            .opacity(isFalling ? 0 : 1)
     }
 }
 

@@ -44,6 +44,11 @@ final class AppSettings {
         didSet { defaults.set(showsQuickReminder, forKey: "showsQuickReminder") }
     }
 
+    /// How a reminder marked done in the list leaves it.
+    var doneAnimation: DoneAnimation {
+        didSet { defaults.set(doneAnimation.rawValue, forKey: "doneAnimation") }
+    }
+
     /// The buttons under Quick Timer, in order.
     var quickTimers: [QuickTimerPreset] {
         didSet { defaults.set(try? JSONEncoder().encode(quickTimers), forKey: "quickTimers") }
@@ -82,6 +87,7 @@ final class AppSettings {
             "eveningHour": 18,
             "autoBackupEnabled": true,
             "showsQuickReminder": true,
+            "doneAnimation": DoneAnimation.strikeOff.rawValue,
         ])
         defaultSoundID = defaults.string(forKey: "defaultSoundID") ?? SoundID.appDefault
         defaultAlertStyle = AlertStyle(rawValue: defaults.string(forKey: "defaultAlertStyle") ?? "") ?? .notification
@@ -95,6 +101,7 @@ final class AppSettings {
         reminderListShow = ReminderList.Show(rawValue: defaults.string(forKey: "reminderListShow") ?? "") ?? .all
         reminderCategoryFilter = defaults.string(forKey: "reminderCategoryFilter").flatMap(UUID.init(uuidString:))
         showsQuickReminder = defaults.bool(forKey: "showsQuickReminder")
+        doneAnimation = DoneAnimation(rawValue: defaults.string(forKey: "doneAnimation") ?? "") ?? .strikeOff
         quickTimers = defaults.data(forKey: "quickTimers")
             .flatMap { try? JSONDecoder().decode([QuickTimerPreset].self, from: $0) } ?? QuickTimerPreset.defaults
     }
@@ -103,7 +110,8 @@ final class AppSettings {
     /// timers. Reminders, timers and backups aren't settings, so they stay, as does what the scheduler keeps track of.
     func resetToDefaults() {
         for key in ["defaultSoundID", "defaultAlertStyle", "defaultSnoozeMinutes", "morningHour", "eveningHour",
-                    "autoBackupEnabled", "showsQuickReminder", "reminderListShow", "reminderCategoryFilter", "quickTimers"] {
+                    "autoBackupEnabled", "showsQuickReminder", "doneAnimation", "reminderListShow", "reminderCategoryFilter",
+                    "quickTimers"] {
             defaults.removeObject(forKey: key)
         }
         // With the stored values gone, the registered defaults show through again.
@@ -114,6 +122,7 @@ final class AppSettings {
         eveningHour = defaults.integer(forKey: "eveningHour")
         autoBackupEnabled = defaults.bool(forKey: "autoBackupEnabled")
         showsQuickReminder = defaults.bool(forKey: "showsQuickReminder")
+        doneAnimation = .strikeOff
         reminderListShow = .all
         reminderCategoryFilter = nil
         quickTimers = QuickTimerPreset.defaults

@@ -39,6 +39,7 @@ struct SettingsView: View {
                     Text("New Reminders")
                 }
                 QuickReminderToolbarSection()
+                DoneAnimationSection()
                 Section("About") {
                     NavigationLink("Help") {
                         HelpView()
@@ -79,6 +80,103 @@ struct SettingsView: View {
         let short = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "\(short) (\(build))"
+    }
+}
+
+/// How a reminder marked done leaves the list, with a made-up one to try it on.
+private struct DoneAnimationSection: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            Picker("Animation", selection: $settings.doneAnimation) {
+                ForEach(DoneAnimation.allCases) { Text($0.name).tag($0) }
+            }
+            DoneAnimationSample(style: settings.doneAnimation)
+        } header: {
+            Text("Marking Done")
+        } footer: {
+            Text(settings.doneAnimation.note)
+                .contentTransition(.opacity)
+        }
+    }
+}
+
+/// A made-up reminder to try the chosen animation on. It plays once when the animation is chosen, and again on a tap,
+/// then comes back ready for another go.
+private struct DoneAnimationSample: View {
+    let style: DoneAnimation
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var strike: StrikePhase?
+    @State private var isFalling = false
+    @State private var isPlaying = false
+
+    var body: some View {
+        let isTicked = strike?.isTicked ?? isFalling
+        let isStruck = strike?.isStruck ?? false
+        HStack(spacing: 12) {
+            DoneCircle(style: style, isTicked: isTicked)
+                .font(.title2)
+                .foregroundStyle(Theme.Palette.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                // As in the list, coloured as a view, so the line through it matches.
+                Text("Water the plants")
+                    .textRenderer(StrikeThrough(progress: isStruck ? 1 : 0))
+                    .foregroundStyle((style == .strikeOff ? isStruck : isTicked) ? .secondary : .primary)
+                Text("Tap to try it")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .modifier(FallAway(isFalling: isFalling))
+        .modifier(StrikeAway(phase: strike))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: play)
+        // Once the menu it was chosen from has closed.
+        .onChange(of: style) { play(after: .milliseconds(350)) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("Shows how a reminder leaves the list when it's marked done.")
+    }
+
+    private func play() { play(after: .zero) }
+
+    private func play(after delay: Duration) {
+        guard !isPlaying else { return }
+        isPlaying = true
+        Task {
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            Haptics.done()
+            var still = Transaction()
+            still.disablesAnimations = true
+            if reduceMotion {
+                // As in the list, nothing moves: it's just done for a moment.
+                withTransaction(still) { strike = style == .strikeOff ? .struck : .ticked }
+                try? await Task.sleep(for: .seconds(1))
+                withTransaction(still) { strike = nil }
+            } else {
+                switch style {
+                case .strikeOff:
+                    await StrikeOff.play { strike = $0 }
+                case .fallAway:
+                    withAnimation(.easeIn(duration: FallAway.duration)) { isFalling = true }
+                    try? await Task.sleep(for: .seconds(FallAway.duration))
+                }
+                try? await Task.sleep(for: .milliseconds(600))
+                // Back again, open, fading in where it was.
+                withTransaction(still) {
+                    if strike != nil { strike = .landing }
+                }
+                withAnimation(.easeOut(duration: 0.3)) {
+                    strike = nil
+                    isFalling = false
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            isPlaying = false
+        }
     }
 }
 
