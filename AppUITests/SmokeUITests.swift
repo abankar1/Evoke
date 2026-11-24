@@ -20,8 +20,13 @@ final class SmokeUITests: XCTestCase {
     @MainActor
     func testTheLabOpensFromSettings() {
         tab("Settings").tap()
-        app.swipeUp()
-        app.buttons["AlarmKit Lab"].tap()
+        // It's at the bottom, and Settings is more than one swipe long. The list only makes its rows as they near the
+        // screen, so it has to be scrolled to before it can be found.
+        let lab = app.buttons["AlarmKit Lab"]
+        for _ in 0..<4 where !lab.exists {
+            app.swipeUp()
+        }
+        lab.tap()
         XCTAssertTrue(app.staticTexts["Ignored alarm"].waitForExistence(timeout: 5))
     }
 
