@@ -2,6 +2,8 @@
   "version": 1,
   "sounds": [
     {"id":"bell-classic","name":"Classic Bell","group":"practical","file":"bell-classic.caf","duration":4.28,"alarmFile":"bell-classic-alarm.caf"},
+    {"id":"bell-classic-twice","name":"Classic Bell Twice","group":"practical","file":"bell-classic-twice.caf","duration":3.15,"alarmFile":"bell-classic-twice-alarm.caf"},
+    {"id":"bell-classic-once","name":"Classic Bell Once","group":"practical","file":"bell-classic-once.caf","duration":2.08,"alarmFile":"bell-classic-once-alarm.caf"},
     {"id":"bell-brass-hand","name":"Brass Hand Bell","group":"practical","file":"bell-brass-hand.caf","duration":2.23,"alarmFile":"bell-brass-hand-alarm.caf"},
     {"id":"bell-temple","name":"Temple Bell","group":"practical","file":"bell-temple.caf","duration":4.96,"alarmFile":null},
     {"id":"bell-front-desk","name":"Front Desk Bell","group":"practical","file":"bell-front-desk.caf","duration":2.79,"alarmFile":null},

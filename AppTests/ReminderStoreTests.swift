@@ -274,7 +274,7 @@ struct SharedFileTests {
 struct SoundCatalogTests {
     @Test func everySoundInTheCatalogIsInTheBundle() {
         let catalog = SoundCatalog.shared
-        #expect(catalog.sounds.count == 175)
+        #expect(catalog.sounds.count == 177)
         for sound in catalog.sounds {
             #expect(Bundle.main.url(forResource: sound.file, withExtension: nil) != nil, "\(sound.file)")
             if let alarm = sound.alarmFile {

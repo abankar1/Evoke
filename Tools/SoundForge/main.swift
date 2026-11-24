@@ -657,6 +657,10 @@ func windChime(
 
 bell("bell-classic", "Classic Bell", timbre: Timbre.churchBell(4), pitch: 72,
      times: [0, 1.1, 2.2], alarm: true)
+bell("bell-classic-twice", "Classic Bell Twice", timbre: Timbre.churchBell(4), pitch: 72,
+     times: [0, 1.1], alarm: true)
+bell("bell-classic-once", "Classic Bell Once", timbre: Timbre.churchBell(4), pitch: 72,
+     times: [0], alarm: true)
 bell("bell-brass-hand", "Brass Hand Bell", timbre: Timbre.handBell(1.4), pitch: 81,
      times: [0, 0.18, 0.36, 0.95, 1.13, 1.31], alarm: true, longest: 3.5)
 bell("bell-temple", "Temple Bell", timbre: Timbre.templeBell(7), pitch: 64, times: [0], click: 0.25,
