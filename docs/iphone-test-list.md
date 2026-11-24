@@ -105,7 +105,7 @@ The test buttons below are under Settings > Schedule, which only exists when you
 | Settings > Import from Reminders. | Your reminders are listed, and the ones you import keep their dates and repeats. Apple's app is unchanged. |
 | Touch and hold a reminder, and open one in the editor. | There's no Share anywhere: not in the menu, and not in the editor's toolbar. |
 | Settings > Backups > Back Up Now, delete a reminder, then restore. | The reminder comes back. |
-| Settings > Backups > Back Up Now. | The icon shrinks and a ring turns around it for a moment, then the new backup appears at the top of the list under Restore. There is no **Also Save To**. |
+| Settings > Backups > Back Up Now. | **Back Up Every Day** is first on the screen. The icon shrinks and a ring turns around it for a moment, then the new backup appears at the top of the list under Restore. There is no **Also Save To**. |
 | Add the Up Next widget to the Home Screen and the Lock Screen. | It shows what's coming and how many are due. |
 | If you have an Apple Watch, let a reminder go off. | The notification and its buttons appear on the Watch. |
 | Turn on VoiceOver and go through the main screens. | Everything is read out sensibly and can be used. |

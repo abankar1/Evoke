@@ -15,6 +15,15 @@ struct BackupView: View {
     var body: some View {
         @Bindable var settings = settings
         Form {
+            // First, so it's in view without scrolling past every backup under Restore.
+            Section {
+                Toggle("Back Up Every Day", isOn: $settings.autoBackupEnabled)
+            } header: {
+                Text("Automatic")
+            } footer: {
+                Text("Keeps the last \(BackupService.keptBackups) backups.")
+            }
+
             Section {
                 Button(action: backUpNow) {
                     Label {
@@ -37,14 +46,6 @@ struct BackupView: View {
                     Button(name(of: backup)) { pendingRestore = backup }
                 }
                 Button("Restore from File", systemImage: "folder") { showsFilePicker = true }
-            }
-
-            Section {
-                Toggle("Back Up Every Day", isOn: $settings.autoBackupEnabled)
-            } header: {
-                Text("Automatic")
-            } footer: {
-                Text("Keeps the last \(BackupService.keptBackups) backups.")
             }
         }
         .navigationTitle("Backups")
