@@ -42,8 +42,7 @@ struct DoneReminderCard: View {
             }
             .padding()
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .cardSheet()
     }
 
     private func header(_ reminder: ReminderSpec) -> some View {

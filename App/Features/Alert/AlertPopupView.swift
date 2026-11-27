@@ -44,8 +44,7 @@ struct AlertPopupView: View {
             }
             .padding()
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .cardSheet()
         .onAppear {
             // Nothing is picked until the buttons or the picker are touched, so Done leaves the time alone.
             if opening == nil { opening = coordinator.moveRange(reference.reminderID) }
