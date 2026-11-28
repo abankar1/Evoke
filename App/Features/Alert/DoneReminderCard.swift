@@ -1,4 +1,4 @@
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 /// What a reminder under Done shows when it's tapped: what was done and when, a way to take it back out of Done, and a

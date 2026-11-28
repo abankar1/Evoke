@@ -1,4 +1,4 @@
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 /// The buttons under Quick Timer: change, reorder or delete them, or add more, up to `QuickTimerPreset.limit`.

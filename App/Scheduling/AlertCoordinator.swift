@@ -1,7 +1,7 @@
 import BackgroundTasks
 import Foundation
 import Observation
-import ReminderCore
+import EvokeCore
 import UIKit
 import UserNotifications
 import WidgetKit

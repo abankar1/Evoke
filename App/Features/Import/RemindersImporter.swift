@@ -1,7 +1,7 @@
 import CoreLocation
 import EventKit
 import Foundation
-import ReminderCore
+import EvokeCore
 
 /// One reminder from Apple's Reminders, ready to bring in.
 struct ImportCandidate: Hashable, Sendable, Identifiable {

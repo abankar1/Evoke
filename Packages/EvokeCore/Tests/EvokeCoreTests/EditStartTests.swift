@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ReminderCore
+@testable import EvokeCore
 
 private func repeating(start: LocalDateTime, rule: RecurrenceRule = .daily, notes: String = "") -> ReminderSpec {
     ReminderSpec(title: "Pills", notes: notes, trigger: .time(TimeTrigger(start: start, recurrence: rule)))

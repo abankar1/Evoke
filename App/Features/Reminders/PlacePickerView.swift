@@ -1,6 +1,6 @@
 import CoreLocation
 import MapKit
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 /// Search for a place, then say how close counts and whether it's arriving or leaving.

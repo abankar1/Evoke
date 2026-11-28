@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ReminderCore
+@testable import EvokeCore
 
 struct BackupTests {
     /// Touches every field type a backup can hold. Dates are whole seconds, the precision backups keep.

@@ -1,7 +1,7 @@
 import ActivityKit
 import Foundation
 import Observation
-import ReminderCore
+import EvokeCore
 import SwiftData
 
 /// The parts of ActivityKit timers use, so they can be tested without putting anything on a Lock Screen.

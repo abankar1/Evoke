@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
-import ReminderCore
+import EvokeCore
 
 /// The Reminders list, worked out on a background thread. The screen only draws the result, so opening the quick
 /// reminder toolbar, scrolling and animations never wait while every reminder is decoded and put in its place.

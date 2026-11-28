@@ -1,5 +1,5 @@
 import Foundation
-import ReminderCore
+import EvokeCore
 
 /// Items ticked on an expanded notification. The extension can't reach the database, so it leaves them here for the
 /// app to apply the next time it runs.

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ReminderCore
+@testable import EvokeCore
 
 struct TimerTests {
     let start = Date(timeIntervalSince1970: 1_000_000)

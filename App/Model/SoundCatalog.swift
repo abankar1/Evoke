@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 import Observation
-import ReminderCore
+import EvokeCore
 
 struct Sound: Decodable, Hashable, Identifiable {
     enum Group: String, Decodable, CaseIterable, Identifiable {

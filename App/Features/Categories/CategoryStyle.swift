@@ -1,4 +1,4 @@
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 enum CategoryStyle {

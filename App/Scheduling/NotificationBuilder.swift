@@ -1,6 +1,6 @@
 import CoreLocation
 import Foundation
-import ReminderCore
+import EvokeCore
 import UserNotifications
 
 /// Which reminder a delivered alert is about. Notifications carry it in `userInfo`, so it has to survive as

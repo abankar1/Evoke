@@ -1,5 +1,5 @@
 import Foundation
-@testable import ReminderCore
+@testable import EvokeCore
 
 /// New York, because its daylight-saving changes give the tests real gaps and repeats:
 /// clocks jump forward on 2026-03-08 and fall back on 2026-11-01.

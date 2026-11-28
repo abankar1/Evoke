@@ -1,5 +1,5 @@
 import Foundation
-import ReminderCore
+import EvokeCore
 
 /// A reminder as the editor sees it: flat fields rather than a nested trigger, so each can bind to a control.
 struct ReminderDraft {

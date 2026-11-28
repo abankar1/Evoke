@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ReminderCore
+@testable import EvokeCore
 
 /// All plans run at 08:00 on Tuesday 2026-10-27 in New York unless a test says otherwise.
 struct AlertPlannerTests {

@@ -1,6 +1,6 @@
 import EventKit
 import Foundation
-import ReminderCore
+import EvokeCore
 import Testing
 @testable import Evoke
 

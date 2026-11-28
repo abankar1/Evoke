@@ -1,6 +1,6 @@
 import AppIntents
 import Foundation
-import ReminderCore
+import EvokeCore
 
 struct ReminderEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Reminder"

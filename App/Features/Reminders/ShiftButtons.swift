@@ -1,4 +1,4 @@
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 /// An hour or a day, earlier or later: the quick ways to move a reminder. A way it can't go, such as into the

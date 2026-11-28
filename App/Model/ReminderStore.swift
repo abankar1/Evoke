@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import ReminderCore
+import EvokeCore
 import SwiftData
 
 /// Every change to reminders and categories goes through here, from the app's screens and from intents, so

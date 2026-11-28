@@ -6,7 +6,7 @@ A reminders and timers app for iPhone and iPad (iOS 26.1 and later).
 
 | Path | What it is |
 |---|---|
-| `Packages/ReminderCore/` | The scheduling engine: repeat rules, alert planning, timers, checklists and backups. Plain Swift with no UI, so it can be tested on the Mac. |
+| `Packages/EvokeCore/` | The scheduling engine: repeat rules, alert planning, timers, checklists and backups. Plain Swift with no UI, so it can be tested on the Mac. |
 | `App/` | The iOS app. `Model/` holds the SwiftData store, `Scheduling/` turns reminders into notifications and alarms, and `Features/` has the screens. Sounds are in `App/Resources/Sounds/`. |
 | `Widgets/` | Widget extension: Live Activities and the Up Next widget. |
 | `NotificationContent/` | Notification extension: the tappable checklist in an expanded notification. |
@@ -63,7 +63,7 @@ xcodebuild test -scheme Evoke -destination 'platform=iOS Simulator,name=iPhone 1
 
 ## Test the engine
 
-With Xcode installed, from `Packages/ReminderCore`:
+With Xcode installed, from `Packages/EvokeCore`:
 
 ```bash
 swift test

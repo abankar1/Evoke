@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ReminderCore
+@testable import EvokeCore
 
 private func reminder(
     _ title: String = "Tea", start: LocalDateTime, rule: RecurrenceRule? = nil, category: UUID? = nil,

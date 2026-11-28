@@ -1,4 +1,4 @@
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 /// A tab bar on iPhone and a sidebar on iPad.

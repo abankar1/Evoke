@@ -1,4 +1,4 @@
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 /// Copies chosen reminders from Apple's Reminders. Anything already here is left unticked.

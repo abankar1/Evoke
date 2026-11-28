@@ -2,7 +2,7 @@ import ActivityKit
 import AlarmKit
 import AppIntents
 import Foundation
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 enum AlarmAccess: Sendable {

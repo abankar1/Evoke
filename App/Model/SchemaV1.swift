@@ -1,5 +1,5 @@
 import Foundation
-import ReminderCore
+import EvokeCore
 import SwiftData
 
 /// The first version of the store. Specs are kept as JSON so the engine's types stay free of SwiftData, with the

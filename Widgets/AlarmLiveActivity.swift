@@ -1,7 +1,7 @@
 import ActivityKit
 import AlarmKit
 import AppIntents
-import ReminderCore
+import EvokeCore
 import SwiftUI
 import WidgetKit
 

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ReminderCore
+@testable import EvokeCore
 
 struct NotesChecklistTests {
     func item(_ text: String, _ isChecked: Bool = false) -> NotesChecklist.Line {

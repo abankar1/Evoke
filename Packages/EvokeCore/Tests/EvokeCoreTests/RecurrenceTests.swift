@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import ReminderCore
+@testable import EvokeCore
 
 struct LocalTimeTests {
     @Test func dayNumbersRoundTrip() {

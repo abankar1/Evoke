@@ -1,4 +1,4 @@
-import ReminderCore
+import EvokeCore
 import SwiftUI
 
 /// What a reminder looks like when it goes off with the app open, or when an open one is tapped in the list. A picker holds the

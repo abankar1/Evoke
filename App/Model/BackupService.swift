@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import ReminderCore
+import EvokeCore
 
 /// Backups are versioned JSON files in Documents/Backups, which also shows up in the Files app. With no iCloud sync,
 /// they're how data leaves the phone, by sending one by Mail or AirDrop or saving it to Files.

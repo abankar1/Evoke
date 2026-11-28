@@ -1,5 +1,5 @@
 import Foundation
-import ReminderCore
+import EvokeCore
 
 /// The words shown for a reminder in the list.
 enum ReminderFormat {

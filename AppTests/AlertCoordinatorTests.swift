@@ -1,7 +1,7 @@
 import AlarmKit
 import CoreLocation
 import Foundation
-import ReminderCore
+import EvokeCore
 import SwiftData
 import Testing
 import UserNotifications

@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import ReminderCore
+import EvokeCore
 
 /// Defaults for new reminders, in the App Group so intents and the extensions see the same values.
 @MainActor @Observable
