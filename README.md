@@ -1,6 +1,6 @@
 # Evoke
 
-A reminders and timers app for iPhone and iPad (iOS 26.1 and later).
+A reminders and timers app for iPhone and iPad (iOS 17 and later; alarms need iOS 26.1).
 
 ## What's here
 

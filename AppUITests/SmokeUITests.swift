@@ -18,7 +18,9 @@ final class SmokeUITests: XCTestCase {
     }
 
     @MainActor
-    func testTheLabOpensFromSettings() {
+    func testTheLabOpensFromSettings() throws {
+        // The Lab is AlarmKit's, so Settings only offers it where iOS has alarms.
+        guard #available(iOS 26.1, *) else { throw XCTSkip("The AlarmKit Lab needs iOS 26.1.") }
         tab("Settings").tap()
         // It's at the bottom, and Settings is more than one swipe long. The list only makes its rows as they near the
         // screen, so it has to be scrolled to before it can be found.
