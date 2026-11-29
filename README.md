@@ -1,6 +1,6 @@
-# Evoke
+# Evoke: Reminders & Timers
 
-A reminders and timers app for iPhone and iPad (iOS 26.1 and later).
+A reminders and timers app for iPhone and iPad (iOS 26.1 and later). To use it, build it and run it on your iPhone from Xcode, as described under [Build the app](#build-the-app).
 
 ## What's here
 
