@@ -82,3 +82,7 @@ The library is generated, not recorded, so everything in it is original. This ta
 ```bash
 Tools/generate-sounds.sh
 ```
+
+## License
+
+MIT, so anyone may use, change and share the code as long as the copyright notice stays with it. See [LICENSE](LICENSE).
