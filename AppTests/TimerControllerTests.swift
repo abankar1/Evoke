@@ -329,6 +329,17 @@ struct TimerControllerTests {
         #expect(timers.notificationEntries().map(\.spec.id) == [timer.id])
     }
 
+    /// iOS before 26.1 has no alarms, so a timer set to ring as one runs on notifications, and nothing is asked.
+    @Test func withoutAlarmsInIOSATimerRunsOnNotifications() async throws {
+        alarms.access = .unavailable
+        alarms.accessAfterAsking = .allowed
+        let timer = spec(.countdown(duration: 300))
+        await timers.start(id: timer.id)
+        #expect(alarms.askCount == 0)
+        #expect(alarms.requests.isEmpty)
+        #expect(timers.notificationEntries().map(\.spec.id) == [timer.id])
+    }
+
     @Test func aRefusedAlarmFallsBackAndLeavesNothingBehind() async throws {
         alarms.refusesEverything = true
         let timer = spec(.queue(steps: steps))

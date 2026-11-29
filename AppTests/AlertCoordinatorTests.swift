@@ -1127,6 +1127,27 @@ struct AlarmSchedulingTests {
         #expect(coordinator.lastPlan?.alarmFallbackCount == 1)
     }
 
+    /// What iOS before 26.1 reports, having no alarms: nothing is asked, and the alarm arrives as a notification.
+    @Test func withoutAlarmsInIOSAnAlarmReminderArrivesAsANotification() async {
+        alarms.access = .unavailable
+        alarms.accessAfterAsking = .allowed
+        await started()
+        await save(alarmReminder("Tea"))
+        #expect(alarms.askCount == 0)
+        #expect(alarms.requests.isEmpty)
+        #expect(center.titles == ["Tea"])
+        #expect(coordinator.alarmAccess == .unavailable)
+        #expect(coordinator.lastPlan?.alarmFallbackCount == 1)
+    }
+
+    @Test func theStandInForOlderIOSHasNoAlarms() async {
+        let client = NoAlarmClient()
+        #expect(client.access == .unavailable)
+        #expect(await client.requestAccess() == .unavailable)
+        #expect(client.alarms().isEmpty)
+        #expect(!AlarmAccess.unavailable.canRing)
+    }
+
     @Test func permissionIsAskedForTheFirstAlarmReminderOnly() async {
         alarms.access = .notDetermined
         await started()
