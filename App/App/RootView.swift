@@ -16,18 +16,7 @@ struct RootView: View {
     @State private var showsRestoreFailure = false
 
     var body: some View {
-        TabView {
-            Tab("Reminders", systemImage: "bell") {
-                RemindersView()
-            }
-            Tab("Timers", systemImage: "timer") {
-                TimersView()
-            }
-            Tab("Settings", systemImage: "gearshape") {
-                SettingsView()
-            }
-        }
-        .tabViewStyle(.sidebarAdaptable)
+        tabs
         .sheet(item: popupHere) { reference in
             AlertPopupView(reference: reference)
         }
@@ -72,6 +61,33 @@ struct RootView: View {
     }
 
     /// The pop-up, if it belongs to this window. Only one window owns it at a time, so two can never show it at once.
+    /// The three tabs. iOS 18 turns them into a sidebar on iPad; iOS 17 has no tab sidebar, so iPad gets the tab bar.
+    @ViewBuilder private var tabs: some View {
+        if #available(iOS 18.0, *) {
+            TabView {
+                Tab("Reminders", systemImage: "bell") {
+                    RemindersView()
+                }
+                Tab("Timers", systemImage: "timer") {
+                    TimersView()
+                }
+                Tab("Settings", systemImage: "gearshape") {
+                    SettingsView()
+                }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+        } else {
+            TabView {
+                RemindersView()
+                    .tabItem { Label("Reminders", systemImage: "bell") }
+                TimersView()
+                    .tabItem { Label("Timers", systemImage: "timer") }
+                SettingsView()
+                    .tabItem { Label("Settings", systemImage: "gearshape") }
+            }
+        }
+    }
+
     private var popupHere: Binding<AlertReference?> {
         Binding {
             coordinator.popupWindow == windowID ? coordinator.popup : nil

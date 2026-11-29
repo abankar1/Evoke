@@ -13,8 +13,13 @@ extension View {
 private struct CardSheet: ViewModifier {
     func body(content: Content) -> some View {
         if UIDevice.current.userInterfaceIdiom == .pad {
-            content
-                .presentationSizing(.form.fitted(horizontal: false, vertical: true))
+            if #available(iOS 18.0, *) {
+                content
+                    .presentationSizing(.form.fitted(horizontal: false, vertical: true))
+            } else {
+                // A sheet can't size itself to fit before iOS 18, so it keeps the iPad's standard card.
+                content
+            }
         } else {
             content
                 .presentationDetents([.medium, .large])

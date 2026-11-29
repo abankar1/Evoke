@@ -5,6 +5,7 @@ import Foundation
 import Observation
 import SwiftUI
 
+@available(iOS 26.1, *)
 @MainActor @Observable
 final class AlarmLab {
     typealias Configuration = AlarmManager.AlarmConfiguration<ReminderAlarmMetadata>
@@ -300,6 +301,7 @@ extension UUID {
     var short: String { String(uuidString.prefix(8)) }
 }
 
+@available(iOS 26.1, *)
 private extension Alarm.Schedule {
     static func `in`(_ seconds: TimeInterval) -> Alarm.Schedule {
         .fixed(.now.addingTimeInterval(seconds))

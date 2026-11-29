@@ -169,7 +169,8 @@ struct ReminderEditorView: View {
 
     private var alertSection: some View {
         Section {
-            if draft.timing == .time {
+            // Before iOS 26.1 there are no alarms, so nothing to choose.
+            if draft.timing == .time, AlarmSupport.isAvailable {
                 Picker("Alert", selection: $draft.alertStyle) {
                     Text("Notification").tag(AlertStyle.notification)
                     Text("Alarm").tag(AlertStyle.alarm)
@@ -187,6 +188,11 @@ struct ReminderEditorView: View {
         } footer: {
             if draft.timing != .time {
                 EmptyView()
+            } else if !AlarmSupport.isAvailable {
+                // Only one brought over from a newer iOS can be an alarm here.
+                if draft.alertStyle == .alarm {
+                    Text("Alarms need iOS 26.1 or later, so this will arrive as a notification.")
+                }
             } else if draft.alertStyle == .notification {
                 Text("Choose Alarm to ring through Silent mode and Focus.")
             } else if coordinator.alarmAccess == .denied {
@@ -211,7 +217,7 @@ struct ReminderEditorView: View {
                         LabeledContent("Pre-Alarms", value: draft.preAlarmMinutes.isEmpty ? "None" : "\(draft.preAlarmMinutes.count)")
                     }
                     NavigationLink {
-                        NagEditorView(nag: $draft.nag, asAlarm: draft.alertStyle == .alarm && coordinator.alarmAccess != .denied)
+                        NagEditorView(nag: $draft.nag, asAlarm: draft.alertStyle == .alarm && coordinator.alarmAccess.canRing)
                     } label: {
                         LabeledContent("Nag Me", value: draft.nag.map { RuleDescriber.duration(minutes: $0.intervalMinutes) } ?? "Off")
                     }

@@ -5,7 +5,9 @@ import WidgetKit
 struct RemindersWidgets: WidgetBundle {
     var body: some Widget {
         UpNextWidget()
-        AlarmLiveActivity()
+        if #available(iOS 26.0, *) {
+            AlarmLiveActivity()
+        }
         TimerLiveActivity()
     }
 }

@@ -56,7 +56,7 @@ struct AlertPopupView: View {
             Image(systemName: "bell.badge.fill")
                 .font(.largeTitle)
                 .foregroundStyle(.tint)
-                .symbolEffect(.bounce, options: .nonRepeating)
+                .bounceOnce()
                 .accessibilityHidden(true)
             Text(reminder.title.isEmpty ? "Reminder" : reminder.title)
                 .font(.title2.bold())
@@ -150,5 +150,16 @@ struct AlertPopupView: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
+    }
+}
+
+private extension View {
+    /// One bounce as it appears. iOS 17 can only bounce a symbol when a value changes, so there it stays still.
+    @ViewBuilder func bounceOnce() -> some View {
+        if #available(iOS 18.0, *) {
+            symbolEffect(.bounce, options: .nonRepeating)
+        } else {
+            self
+        }
     }
 }

@@ -6,6 +6,7 @@ import SwiftUI
 import WidgetKit
 
 /// What an alarm shows while it counts down or is paused. iOS draws the ringing screen itself.
+@available(iOS 26.0, *)
 struct AlarmLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmAttributes<ReminderAlarmMetadata>.self) { context in
@@ -39,6 +40,7 @@ struct AlarmLiveActivity: Widget {
     }
 }
 
+@available(iOS 26.0, *)
 private struct AlarmLockScreenView: View {
     let attributes: AlarmAttributes<ReminderAlarmMetadata>
     let state: AlarmPresentationState
@@ -60,6 +62,7 @@ private struct AlarmLockScreenView: View {
     }
 }
 
+@available(iOS 26.0, *)
 private struct AlarmSymbol: View {
     let attributes: AlarmAttributes<ReminderAlarmMetadata>
 
@@ -69,6 +72,7 @@ private struct AlarmSymbol: View {
     }
 }
 
+@available(iOS 26.0, *)
 private struct AlarmTitle: View {
     let attributes: AlarmAttributes<ReminderAlarmMetadata>
     let mode: AlarmPresentationState.Mode
@@ -94,6 +98,7 @@ private struct AlarmTitle: View {
 }
 
 /// The time left. The system keeps a timer interval ticking without waking the extension.
+@available(iOS 26.0, *)
 private struct AlarmClock: View {
     let mode: AlarmPresentationState.Mode
 
@@ -111,6 +116,7 @@ private struct AlarmClock: View {
     }
 }
 
+@available(iOS 26.0, *)
 private struct AlarmControls: View {
     let attributes: AlarmAttributes<ReminderAlarmMetadata>
     let state: AlarmPresentationState
@@ -177,6 +183,7 @@ private struct AlarmControls: View {
     }
 }
 
+@available(iOS 26.0, *)
 private struct ControlLabel: View {
     let button: AlarmButton
 

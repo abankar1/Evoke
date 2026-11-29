@@ -7,6 +7,25 @@ import SwiftUI
 
 enum AlarmAccess: Sendable {
     case notDetermined, allowed, denied
+    /// This iOS can't ring alarms: AlarmKit arrived in iOS 26, and the alert Evoke shows needs 26.1.
+    case unavailable
+
+    /// False when an alarm would arrive as a notification instead: turned off in Settings, or an iOS without alarms.
+    var canRing: Bool { self != .denied && self != .unavailable }
+}
+
+/// Alarms need iOS 26.1. Before that, everything set to ring as an alarm arrives as a notification.
+enum AlarmSupport {
+    static var isAvailable: Bool {
+        if #available(iOS 26.1, *) { return true }
+        return false
+    }
+
+    /// AlarmKit itself where this iOS has it, and otherwise a stand-in that never has an alarm.
+    @MainActor static func systemClient() -> AlarmClient {
+        if #available(iOS 26.1, *) { return SystemAlarmClient() }
+        return NoAlarmClient()
+    }
 }
 
 /// An alarm the system holds.
@@ -130,6 +149,23 @@ protocol AlarmClient {
     func watchChanges(_ onChange: @escaping @MainActor () -> Void) -> Task<Void, Never>
 }
 
+/// For iOS before 26.1, which has no alarms. Its access is `.unavailable`, so the planner and the timers send
+/// notifications instead, and nothing ever reaches `schedule`.
+struct NoAlarmClient: AlarmClient {
+    struct Unavailable: Error {}
+
+    var access: AlarmAccess { .unavailable }
+    func requestAccess() async -> AlarmAccess { .unavailable }
+    func alarms() -> [ExistingAlarm] { [] }
+    func schedule(_ request: AlarmRequest) async throws { throw Unavailable() }
+    func cancel(_ id: UUID) {}
+    func stop(_ id: UUID) {}
+    func pause(_ id: UUID) {}
+    func resume(_ id: UUID) {}
+    func watchChanges(_ onChange: @escaping @MainActor () -> Void) -> Task<Void, Never> { Task {} }
+}
+
+@available(iOS 26.1, *)
 struct SystemAlarmClient: AlarmClient {
     var access: AlarmAccess {
         Self.access(from: AlarmManager.shared.authorizationState)
@@ -259,6 +295,7 @@ struct SystemAlarmClient: AlarmClient {
     }
 }
 
+@available(iOS 26.1, *)
 enum AlarmPresentationBuilder {
     /// ActivityKit refuses attributes over about 4,096 bytes of JSON, and every title and button takes up about a
     /// kilobyte of that. Whether AlarmKit applies the same limit isn't known, so alarms stay under it.
@@ -353,7 +390,7 @@ struct ReminderAlarmDoneIntent: LiveActivityIntent {
 
     @MainActor func perform() async throws -> some IntentResult {
         // A custom button leaves the alarm ringing, and the system's Stop has already ended it.
-        if let id = UUID(uuidString: alarmID) { try? AlarmManager.shared.stop(id: id) }
+        if #available(iOS 26.0, *), let id = UUID(uuidString: alarmID) { try? AlarmManager.shared.stop(id: id) }
         if let reference = AlertReference(token: reference) {
             let coordinator = AppServices.shared.coordinator
             await coordinator.markDone(reference.reminderID, occurrence: reference.occurrence)
@@ -385,7 +422,7 @@ struct ReminderAlarmSnoozeIntent: LiveActivityIntent {
         guard let id = UUID(uuidString: alarmID) else { return .result() }
         guard let reference = AlertReference(token: reference) else {
             // A custom button leaves the alarm ringing, so it has to stop whatever else goes wrong.
-            try? AlarmManager.shared.stop(id: id)
+            if #available(iOS 26.0, *) { try? AlarmManager.shared.stop(id: id) }
             return .result()
         }
         await AppServices.shared.coordinator.snoozeAlarm(id, reference: reference, minutes: minutes)

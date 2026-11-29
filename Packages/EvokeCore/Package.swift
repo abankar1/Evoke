@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "EvokeCore",
-    platforms: [.iOS("26.1"), .macOS("15.0")],
+    platforms: [.iOS("17.0"), .macOS("15.0")],
     products: [
         .library(name: "EvokeCore", targets: ["EvokeCore"]),
     ],

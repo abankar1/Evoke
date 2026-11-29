@@ -74,7 +74,7 @@ final class AlertCoordinator {
 
     init(
         store: ReminderStore, settings: AppSettings, center: NotificationCenterClient = SystemNotificationCenter(),
-        alarms: AlarmClient = SystemAlarmClient(), location: LocationClient = SystemLocationClient(),
+        alarms: AlarmClient = AlarmSupport.systemClient(), location: LocationClient = SystemLocationClient(),
         asksForPermission: Bool = true, now: @escaping () -> Date = { .now },
         isSheetShowing: @escaping @MainActor () -> Bool = AlertCoordinator.isAnySheetShowing,
         isAppActive: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },

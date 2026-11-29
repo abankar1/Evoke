@@ -62,6 +62,14 @@ struct DoneAnimationTests {
         #expect(TickCircle.tickDrawn(0.9) == 1)
     }
 
+    /// Every iOS shows a struck title with a line through it: drawn by StrikeThrough from iOS 18, and as a plain
+    /// strikethrough before that.
+    @Test func aStruckTitleHasALineThroughIt() throws {
+        let title = Text("Water the plants")
+        #expect(try picture(title.struck(true)).difference(from: try picture(title.struck(false))) > 0)
+    }
+
+    @available(iOS 18.0, *)
     @Test func aLineThroughTheTitleIsntThereUntilItStarts() throws {
         let title = Text("Water the plants")
         let plain = try picture(title)

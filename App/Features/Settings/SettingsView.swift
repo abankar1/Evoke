@@ -21,9 +21,12 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    Picker("Alert", selection: $settings.defaultAlertStyle) {
-                        Text("Notification").tag(AlertStyle.notification)
-                        Text("Alarm").tag(AlertStyle.alarm)
+                    // Before iOS 26.1 there are no alarms, so nothing to choose.
+                    if AlarmSupport.isAvailable {
+                        Picker("Alert", selection: $settings.defaultAlertStyle) {
+                            Text("Notification").tag(AlertStyle.notification)
+                            Text("Alarm").tag(AlertStyle.alarm)
+                        }
                     }
                     NavigationLink {
                         SoundPickerView(selection: $settings.defaultSoundID)
@@ -59,8 +62,10 @@ struct SettingsView: View {
                     NavigationLink("Schedule") {
                         ScheduleDiagnosticsView()
                     }
-                    NavigationLink("AlarmKit Lab") {
-                        AlarmLabView()
+                    if #available(iOS 26.1, *) {
+                        NavigationLink("AlarmKit Lab") {
+                            AlarmLabView()
+                        }
                     }
                 }
                 #endif
@@ -122,7 +127,7 @@ private struct DoneAnimationSample: View {
             VStack(alignment: .leading, spacing: 2) {
                 // As in the list, coloured as a view, so the line through it matches.
                 Text("Water the plants")
-                    .textRenderer(StrikeThrough(progress: isStruck ? 1 : 0))
+                    .struck(isStruck)
                     .foregroundStyle((style == .strikeOff ? isStruck : isTicked) ? .secondary : .primary)
                 Text("Tap to try it")
                     .font(.subheadline)

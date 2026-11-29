@@ -2,6 +2,7 @@
 import AlarmKit
 import SwiftUI
 
+@available(iOS 26.1, *)
 struct AlarmLabView: View {
     @State private var lab = AlarmLab()
     @State private var note = ""
@@ -112,8 +113,10 @@ struct AlarmLabView: View {
 }
 
 #Preview {
-    NavigationStack {
-        AlarmLabView()
+    if #available(iOS 26.1, *) {
+        NavigationStack {
+            AlarmLabView()
+        }
     }
 }
 #endif

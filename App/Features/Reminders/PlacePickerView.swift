@@ -42,7 +42,7 @@ struct PlacePickerView: View {
                         VStack(alignment: .leading) {
                             Text(item.name ?? "Place")
                                 .foregroundStyle(.primary)
-                            if let address = item.address?.shortAddress {
+                            if let address = Self.shortAddress(of: item) {
                                 Text(address)
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
@@ -121,8 +121,22 @@ struct PlacePickerView: View {
         }
     }
 
+    /// The street and town. iOS 26 gives them directly; before that they're put together from the placemark.
+    private static func shortAddress(of item: MKMapItem) -> String? {
+        if #available(iOS 26.0, *) { return item.address?.shortAddress }
+        let placemark = item.placemark
+        let street = [placemark.subThoroughfare, placemark.thoroughfare].compactMap { $0 }.joined(separator: " ")
+        let parts = [street.isEmpty ? nil : street, placemark.locality].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
     private func choose(_ item: MKMapItem) {
-        let coordinate = item.location.coordinate
+        let coordinate: CLLocationCoordinate2D
+        if #available(iOS 26.0, *) {
+            coordinate = item.location.coordinate
+        } else {
+            coordinate = item.placemark.coordinate
+        }
         place = LocationTrigger(
             latitude: coordinate.latitude, longitude: coordinate.longitude, radius: place?.radius ?? 200,
             placeName: item.name ?? "Place", onArrive: place?.onArrive ?? true, onLeave: place?.onLeave ?? false,

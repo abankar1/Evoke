@@ -62,7 +62,7 @@ struct RemindersView: View {
             .glassBars()
             .searchable(text: $search, prompt: "Search reminders")
             .modifier(QuickAddScrollLock(model: quickAdd))
-            .safeAreaBar(edge: .bottom) {
+            .bottomBar {
                 QuickAddArea(model: quickAdd, tip: quickAddTip, onAdd: addQuickReminder, onPick: pickTime)
             }
             .toolbar {
@@ -461,7 +461,7 @@ private struct ReminderRowView: View {
                 // The colour goes on the view, not the text: the line through it is drawn in the view's colour, and
                 // a colour set on the text itself would leave the line black over grey.
                 Text(row.reminder.title.isEmpty ? "Reminder" : row.reminder.title)
-                    .textRenderer(StrikeThrough(progress: isStruck ? 1 : 0))
+                    .struck(isStruck)
                     .foregroundStyle(looksDone ? .secondary : .primary)
                 let subtitle = ReminderFormat.subtitle(for: row, now: now)
                 if !subtitle.isEmpty {
@@ -481,8 +481,9 @@ private struct ReminderRowView: View {
                     .labelStyle(.titleAndIcon)
                     .accessibilityLabel("\(progress.done) of \(progress.total) items done")
             }
-            // Only a time can ring as an alarm. Places come as notifications, and No Alert doesn't alert at all.
-            if row.reminder.alertStyle == .alarm, case .time = row.reminder.trigger {
+            // Only a time can ring as an alarm, and only from iOS 26.1. Places come as notifications, and No Alert doesn't
+            // alert at all.
+            if AlarmSupport.isAvailable, row.reminder.alertStyle == .alarm, case .time = row.reminder.trigger {
                 Image(systemName: "alarm.fill")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

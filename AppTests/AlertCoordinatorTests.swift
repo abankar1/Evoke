@@ -77,7 +77,11 @@ final class FakeAlarms: AlarmClient {
     func alarms() -> [ExistingAlarm] { Array(held.values) }
 
     func schedule(_ request: AlarmRequest) async throws {
-        if refusesEverything { throw AlarmManager.AlarmError.maximumLimitReached }
+        if refusesEverything {
+            // What AlarmKit throws when it's full. Before iOS 26 the coordinator treats any error the same way.
+            if #available(iOS 26.0, *) { throw AlarmManager.AlarmError.maximumLimitReached }
+            throw NoAlarmClient.Unavailable()
+        }
         requests[request.id] = request
         var state = ExistingAlarm.State.waiting
         if case .countdown = request.when { state = .countingDown }
@@ -1258,17 +1262,20 @@ struct AlarmPresentationTests {
     /// Far too long to fit, whatever the alarm shows.
     private let long = String(repeating: "A long reminder title. ", count: 200)
 
+    @available(iOS 26.1, *)
     @Test(arguments: [AlarmRequest.Button.snooze(600), .done])
     func everyPresentationFitsUnderTheLimit(button: AlarmRequest.Button) throws {
         let attributes = AlarmPresentationBuilder.attributes(for: try request(title: long, button: button))
         #expect(AlarmPresentationBuilder.size(of: attributes) <= AlarmPresentationBuilder.sizeLimit)
     }
 
+    @available(iOS 26.1, *)
     @Test func aShortTitleIsLeftAlone() throws {
         let attributes = AlarmPresentationBuilder.attributes(for: try request(title: "Tea", button: .snooze(600)))
         #expect(attributes.presentation.alert.title.key == "Tea")
     }
 
+    @available(iOS 26.1, *)
     @Test func aLongTitleIsCutWithAnEllipsis() throws {
         let attributes = AlarmPresentationBuilder.attributes(for: try request(title: long, button: .snooze(600)))
         let title = attributes.presentation.alert.title.key
@@ -1277,6 +1284,7 @@ struct AlarmPresentationTests {
     }
 
     /// A countdown would put a Live Activity on the Lock Screen, which a reminder has no use for.
+    @available(iOS 26.1, *)
     @Test(arguments: [AlarmRequest.Button.snooze(600), .done])
     func aReminderAlarmNeverCountsDown(button: AlarmRequest.Button) throws {
         let request = try request(title: "Tea", button: button)
@@ -1286,11 +1294,13 @@ struct AlarmPresentationTests {
         #expect(SystemAlarmClient.countdown(for: request) == nil)
     }
 
+    @available(iOS 26.1, *)
     @Test func snoozeSaysForHowLong() throws {
         let attributes = AlarmPresentationBuilder.attributes(for: try request(title: "Tea", button: .snooze(600)))
         #expect(attributes.presentation.alert.secondaryButton?.text.key == "Snooze 10 min")
     }
 
+    @available(iOS 26.1, *)
     @Test func aTimerStillCountsDownAndRepeats() {
         let request = AlarmRequest(
             id: UUID(), timerID: UUID(), title: "Time's up · 5 min timer", countdownTitle: "Eggs", when: .countdown(300),
@@ -1300,6 +1310,7 @@ struct AlarmPresentationTests {
         #expect(countdown?.postAlert == 300)
     }
 
+    @available(iOS 26.1, *)
     @Test func alarmsPreferTheLongVersionOfASound() throws {
         var alert = try #require(sampleAlert())
         alert.soundID = "bell-classic"

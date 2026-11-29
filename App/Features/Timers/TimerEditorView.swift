@@ -169,12 +169,15 @@ struct TimerEditorView: View {
     private var alertSection: some View {
         Section {
             TextField("Message when it ends", text: $draft.message)
-            Picker("Alert", selection: $draft.alertStyle) {
-                Text("Notification").tag(AlertStyle.notification)
-                Text("Alarm").tag(AlertStyle.alarm)
+            // Before iOS 26.1 there are no alarms, so nothing to choose.
+            if AlarmSupport.isAvailable {
+                Picker("Alert", selection: $draft.alertStyle) {
+                    Text("Notification").tag(AlertStyle.notification)
+                    Text("Alarm").tag(AlertStyle.alarm)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             NavigationLink {
                 SoundPickerView(selection: $draft.soundID)
             } label: {
@@ -187,7 +190,9 @@ struct TimerEditorView: View {
                 }
             }
         } footer: {
-            if draft.alertStyle == .alarm, coordinator.alarmAccess == .denied {
+            if draft.alertStyle == .alarm, !AlarmSupport.isAvailable {
+                Text("Alarms need iOS 26.1 or later, so this will arrive as a notification.")
+            } else if draft.alertStyle == .alarm, coordinator.alarmAccess == .denied {
                 Text("Alarms are turned off for Evoke in Settings, so this will arrive as a notification.")
             }
         }

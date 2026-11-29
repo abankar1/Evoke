@@ -66,7 +66,7 @@ final class TimerController {
     @ObservationIgnored private var alarmWatch: Task<Void, Never>?
 
     init(
-        context: ModelContext, alarms: AlarmClient = SystemAlarmClient(),
+        context: ModelContext, alarms: AlarmClient = AlarmSupport.systemClient(),
         activities: TimerActivityClient = SystemTimerActivities(), asksForPermission: Bool = true,
         calendar: @escaping () -> Calendar = { Calendar.reminders() }, now: @escaping () -> Date = { .now }
     ) {

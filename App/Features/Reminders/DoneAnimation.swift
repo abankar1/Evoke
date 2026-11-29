@@ -162,6 +162,7 @@ struct TickPath: Shape {
 }
 
 /// Draws text with a line through it as far as `progress` has got: along the first line, then the next.
+@available(iOS 18.0, *)
 struct StrikeThrough: TextRenderer {
     var progress: Double
 
@@ -187,6 +188,18 @@ struct StrikeThrough: TextRenderer {
             let x = rightToLeft ? bounds.origin.x + bounds.width - length : bounds.origin.x
             let stroke = CGRect(x: x, y: middle - thickness / 2, width: length, height: thickness)
             context.fill(Path(roundedRect: stroke, cornerRadius: thickness / 2), with: .foreground)
+        }
+    }
+}
+
+extension Text {
+    /// The line through a done reminder, drawn along the text as it's struck. iOS 17 can't draw it bit by bit, so
+    /// there it's a plain strikethrough that fades in.
+    @ViewBuilder func struck(_ isStruck: Bool) -> some View {
+        if #available(iOS 18.0, *) {
+            textRenderer(StrikeThrough(progress: isStruck ? 1 : 0))
+        } else {
+            strikethrough(isStruck)
         }
     }
 }
